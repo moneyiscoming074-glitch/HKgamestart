@@ -10,7 +10,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { AuthModal } from '../components/AuthModal';
 
 export const TournamentDetails: React.FC = () => {
-  const { id } = useParams();
+  const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { t } = useLanguage();
   const { isAuthenticated } = useAuth();
@@ -24,7 +24,7 @@ export const TournamentDetails: React.FC = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null);
 
-  // Default payment methods for tournaments (assuming organizer accepts standard ones)
+  // Default payment methods for tournaments
   const tournamentPaymentMethods = [PaymentMethod.PAYME, PaymentMethod.FPS];
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export const TournamentDetails: React.FC = () => {
 
        {/* Hero Image */}
        <div className="relative h-48 sm:h-64">
-           <img src={tournament.imageUrl} alt={tournament.title} className="w-full h-full object-cover" />
+           {tournament.imageUrl && <img src={tournament.imageUrl} alt={tournament.title} className="w-full h-full object-cover" />}
            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
            <button 
              onClick={() => navigate(-1)}
@@ -204,4 +204,3 @@ export const TournamentDetails: React.FC = () => {
     </div>
   );
 };
-    

@@ -10,7 +10,7 @@ import { HK_DISTRICTS_ZH, SPORT_ICONS } from '../constants';
 import { AuthModal } from '../components/AuthModal';
 
 export const CourtReleaseDetails: React.FC = () => {
-  const { id } = useParams();
+  const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { t } = useLanguage();
   const { user } = useAuth();

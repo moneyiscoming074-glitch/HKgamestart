@@ -70,9 +70,11 @@ export const CreateGame: React.FC = () => {
   }, [formData.sport, availableLevels, availableModes]);
 
   // Initialize district if empty
-  if (!formData.district && HK_REGIONS[formData.region]?.length > 0) {
-     setFormData(prev => ({...prev, district: HK_REGIONS[formData.region][0]}));
-  }
+  useEffect(() => {
+    if (!formData.district && HK_REGIONS[formData.region]?.length > 0) {
+       setFormData(prev => ({...prev, district: HK_REGIONS[formData.region][0]}));
+    }
+  }, [formData.region]); // Only run when region changes or on mount
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
