@@ -1,5 +1,6 @@
 
-import React, { useMemo, useState, useEffect } from 'react';
+import * as React from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { X, User as UserIcon, Award, Activity, BarChart2, UserPlus, UserCheck, Bell } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';

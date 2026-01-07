@@ -1,5 +1,5 @@
 
-import React from 'react';
+import * as React from 'react';
 import { HK_DISTRICTS_ZH, SPORT_ICONS } from '../constants';
 import { Game } from '../types';
 import { MapPin, Clock, Users } from 'lucide-react';

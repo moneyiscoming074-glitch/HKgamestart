@@ -110,6 +110,7 @@ export const SPORT_ICONS: Record<SportType, string> = {
   [SportType.BASKETBALL]: '🏀',
   [SportType.SOCCER]: '⚽',
   [SportType.TABLE_TENNIS]: '🏓',
+  [SportType.PICKLEBALL]: '🎾',
   [SportType.OTHER]: '🏅'
 };
 
@@ -150,6 +151,7 @@ export const SPORT_MODES: Record<string, string[]> = {
   [SportType.BASKETBALL]: ['mode_3v3', 'mode_full'],
   [SportType.SOCCER]: ['mode_7_hard', 'mode_11_hard', 'mode_7_grass', 'mode_11_grass'],
   [SportType.TABLE_TENNIS]: ['mode_single', 'mode_double', 'mode_mixed'],
+  [SportType.PICKLEBALL]: ['mode_single', 'mode_double', 'mode_mixed'],
   [SportType.OTHER]: []
 };
 

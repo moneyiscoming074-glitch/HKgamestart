@@ -30,26 +30,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const login = async (email: string, pw: string) => {
     setIsLoading(true);
-    try {
-      const user = await mockLogin(email, pw);
-      setUser(user);
-      localStorage.setItem('playo_user', JSON.stringify(user));
-      saveUser(user); // Ensure in DB
-    } finally {
-      setIsLoading(false);
-    }
+    // mockLogin now throws error if user not found in DB
+    const user = await mockLogin(email, pw);
+    setUser(user);
+    localStorage.setItem('playo_user', JSON.stringify(user));
+    setIsLoading(false);
   };
 
   const signup = async (email: string, pw: string, name: string) => {
     setIsLoading(true);
-    try {
-      const user = await mockSignup(email, pw, name);
-      setUser(user);
-      localStorage.setItem('playo_user', JSON.stringify(user));
-      saveUser(user); // Ensure in DB
-    } finally {
-      setIsLoading(false);
-    }
+    // mockSignup creates the user in DB
+    const user = await mockSignup(email, pw, name);
+    setUser(user);
+    localStorage.setItem('playo_user', JSON.stringify(user));
+    setIsLoading(false);
   };
 
   const logout = async () => {

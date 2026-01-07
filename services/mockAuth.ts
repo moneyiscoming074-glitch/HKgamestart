@@ -1,35 +1,48 @@
 
 import { User } from '../types';
-
-// Mock User Data
-const MOCK_USER_DB: User = {
-  id: 'user_12345',
-  name: 'Jason Chan',
-  email: 'jason@example.com',
-  avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Jason',
-  rating: 4.5,
-  gamesPlayed: 8,
-  gamesHosted: 1,
-  isHostVerified: false
-};
+import { getUsers, saveUser, getUserByEmail } from './storage';
 
 export const mockLogin = async (email: string, password: string): Promise<User> => {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     setTimeout(() => {
-      resolve(MOCK_USER_DB);
-    }, 800); // Simulate network delay
+      const user = getUserByEmail(email);
+      if (user) {
+        // In a real app, we would check password hash here.
+        // For this demo, we accept any password as long as the email exists.
+        resolve(user);
+      } else {
+        reject(new Error("User not found or invalid credentials"));
+      }
+    }, 800);
   });
 };
 
 export const mockSignup = async (email: string, password: string, name: string): Promise<User> => {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     setTimeout(() => {
-      resolve({
-        ...MOCK_USER_DB,
-        email,
+      const existing = getUserByEmail(email);
+      if (existing) {
+        reject(new Error("Email already in use. Please login."));
+        return;
+      }
+      
+      const newUser: User = {
+        id: `u_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
         name,
-        id: `user_${Math.random().toString(36).substr(2, 9)}`
-      });
+        email,
+        avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${name}`,
+        rating: 0,
+        gamesPlayed: 0,
+        gamesHosted: 0,
+        isHostVerified: false,
+        accountStatus: 'active',
+        subscriptions: { hosts: [], districts: [] }
+      };
+      
+      // Save directly to storage
+      saveUser(newUser);
+      
+      resolve(newUser);
     }, 800);
   });
 };

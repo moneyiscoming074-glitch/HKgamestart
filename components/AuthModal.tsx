@@ -1,6 +1,7 @@
 
-import React, { useState } from 'react';
-import { X, Mail, Lock, User as UserIcon } from 'lucide-react';
+import * as React from 'react';
+import { useState } from 'react';
+import { X, Mail, Lock, User as UserIcon, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Logo } from './Logo';
@@ -20,12 +21,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    setErrorMsg('');
     try {
       if (mode === 'login') {
         await login(email, password);
@@ -33,11 +36,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
         await signup(email, password, name);
       }
       onClose();
-    } catch (error) {
-      alert('Auth failed');
+    } catch (error: any) {
+      setErrorMsg(error.message || 'Authentication failed. Please check your credentials.');
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const toggleMode = () => {
+      setMode(mode === 'login' ? 'signup' : 'login');
+      setErrorMsg('');
   };
 
   return (
@@ -62,6 +70,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
               {mode === 'login' ? 'Welcome back to Hong Kong Game Start!' : 'Create an account to join games'}
             </p>
           </div>
+
+          {errorMsg && (
+              <div className="mb-4 bg-red-50 text-red-600 text-sm p-3 rounded-xl flex items-start gap-2">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                  <span>{errorMsg}</span>
+              </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'signup' && (
@@ -115,7 +130,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
             <p className="text-sm text-gray-500">
               {mode === 'login' ? "Don't have an account?" : "Already have an account?"}
               <button 
-                onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}
+                onClick={toggleMode}
                 className="text-primary font-bold ml-1 hover:underline"
               >
                 {mode === 'login' ? 'Sign Up' : 'Login'}

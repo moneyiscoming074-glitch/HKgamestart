@@ -1,6 +1,7 @@
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { Bell, MapPin, Users, ChevronDown, Filter, ChevronLeft, ChevronRight, Info, Plus } from 'lucide-react';
+import * as React from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { Bell, MapPin, ChevronDown, Filter, ChevronLeft, ChevronRight, Info, Plus, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { HK_DISTRICTS_ZH, SPORT_ICONS, BADMINTON_LEVELS, GENERAL_LEVELS, TENNIS_LEVELS, SPORT_MODES } from '../constants';
 import { GameCard } from '../components/GameCard';
@@ -12,6 +13,27 @@ import { Logo } from '../components/Logo';
 import { getGames, getNotifications } from '../services/storage';
 import { useAuth } from '../contexts/AuthContext';
 
+// Define logo colors for each sport
+const SPORT_LOGOS: Record<string, { icon: string, bgColor: string, textColor: string }> = {
+  [SportType.BADMINTON]: { icon: '🏸', bgColor: 'bg-green-50', textColor: 'text-green-600' },
+  [SportType.SOCCER]: { icon: '⚽', bgColor: 'bg-emerald-50', textColor: 'text-emerald-600' },
+  [SportType.BASKETBALL]: { icon: '🏀', bgColor: 'bg-orange-50', textColor: 'text-orange-600' },
+  [SportType.TABLE_TENNIS]: { icon: '🏓', bgColor: 'bg-red-50', textColor: 'text-red-600' },
+  [SportType.TENNIS]: { icon: '🎾', bgColor: 'bg-lime-50', textColor: 'text-lime-600' },
+  [SportType.PICKLEBALL]: { icon: '🎾', bgColor: 'bg-blue-50', textColor: 'text-blue-600' },
+  [SportType.OTHER]: { icon: '🏅', bgColor: 'bg-gray-50', textColor: 'text-gray-600' }
+};
+
+const DISCOVERY_SPORTS = [
+  { type: SportType.BADMINTON, label_zh: '羽毛球' },
+  { type: SportType.SOCCER, label_zh: '足球' },
+  { type: SportType.BASKETBALL, label_zh: '籃球' },
+  { type: SportType.TABLE_TENNIS, label_zh: '乒乓球' },
+  { type: SportType.TENNIS, label_zh: '網球' },
+  { type: SportType.PICKLEBALL, label_zh: '匹克球' },
+  { type: SportType.OTHER, label_zh: '其他運動' }
+];
+
 export const Home: React.FC = () => {
   const { t, language } = useLanguage();
   const { user } = useAuth();
@@ -20,6 +42,9 @@ export const Home: React.FC = () => {
   
   const [games, setGames] = useState<Game[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+
+  // Flow State
+  const [selectedSportType, setSelectedSportType] = useState<SportType | null>(null);
 
   useEffect(() => {
     const storedGames = getGames();
@@ -50,29 +75,28 @@ export const Home: React.FC = () => {
   
   const [showDateHint, setShowDateHint] = useState(false);
 
-  const [selectedSport, setSelectedSport] = useState<string>('All');
   const [selectedLevel, setSelectedLevel] = useState<string>('All');
-  const [selectedMode, setSelectedMode] = useState<string>('All');
+  const [selectedMode, setSelectedLevelMode] = useState<string>('All');
   
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [selectedDistricts, setSelectedDistricts] = useState<string[]>([]);
 
   const availableLevels = useMemo(() => {
-    if (selectedSport === SportType.BADMINTON) return BADMINTON_LEVELS;
-    if (selectedSport === SportType.TENNIS) return TENNIS_LEVELS;
-    if (selectedSport !== 'All') return GENERAL_LEVELS;
+    if (selectedSportType === SportType.BADMINTON) return BADMINTON_LEVELS;
+    if (selectedSportType === SportType.TENNIS) return TENNIS_LEVELS;
+    if (selectedSportType && selectedSportType !== SportType.OTHER) return GENERAL_LEVELS;
     return [];
-  }, [selectedSport]);
+  }, [selectedSportType]);
 
   const availableModes = useMemo(() => {
-      if (selectedSport !== 'All' && SPORT_MODES[selectedSport]) return SPORT_MODES[selectedSport];
+      if (selectedSportType && SPORT_MODES[selectedSportType]) return SPORT_MODES[selectedSportType];
       return [];
-  }, [selectedSport]);
+  }, [selectedSportType]);
 
   useEffect(() => {
     setSelectedLevel('All');
-    setSelectedMode('All');
-  }, [selectedSport]);
+    setSelectedLevelMode('All');
+  }, [selectedSportType]);
 
   const getDaysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
   const getFirstDayOfMonth = (year: number, month: number) => new Date(year, month, 1).getDay();
@@ -123,22 +147,8 @@ export const Home: React.FC = () => {
     const checkDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), day);
     const offset = checkDate.getTimezoneOffset();
     const localDateStr = new Date(checkDate.getTime() - (offset * 60 * 1000)).toISOString().split('T')[0];
-    return games.some(g => g.date === localDateStr);
+    return games.some(g => g.date === localDateStr && (selectedSportType ? g.sport === selectedSportType : true));
   };
-
-  const filteredGames = games.filter(game => {
-    let dateMatch = false;
-    if (dateRange.start && dateRange.end) {
-        dateMatch = game.date >= dateRange.start && game.date <= dateRange.end;
-    } else if (dateRange.start) {
-        dateMatch = game.date === dateRange.start;
-    }
-    const sportMatch = selectedSport === 'All' || game.sport === selectedSport;
-    const districtMatch = selectedDistricts.length === 0 || selectedDistricts.includes(game.district);
-    const levelMatch = selectedLevel === 'All' || game.level === selectedLevel;
-    const modeMatch = selectedMode === 'All' || game.mode === selectedMode;
-    return dateMatch && sportMatch && districtMatch && levelMatch && modeMatch;
-  });
 
   const renderCalendarGrid = () => {
     const year = viewDate.getFullYear();
@@ -211,6 +221,20 @@ export const Home: React.FC = () => {
     );
   };
 
+  const filteredGames = games.filter(game => {
+    let dateMatch = false;
+    if (dateRange.start && dateRange.end) {
+        dateMatch = game.date >= dateRange.start && game.date <= dateRange.end;
+    } else if (dateRange.start) {
+        dateMatch = game.date === dateRange.start;
+    }
+    const sportMatch = !selectedSportType || game.sport === selectedSportType;
+    const districtMatch = selectedDistricts.length === 0 || selectedDistricts.includes(game.district);
+    const levelMatch = selectedLevel === 'All' || game.level === selectedLevel;
+    const modeMatch = selectedMode === 'All' || game.mode === selectedMode;
+    return dateMatch && sportMatch && districtMatch && levelMatch && modeMatch;
+  });
+
   return (
     <div className="pb-4 min-h-screen bg-gray-50 relative">
       <LocationFilterModal 
@@ -249,146 +273,174 @@ export const Home: React.FC = () => {
          </div>
       </header>
 
-      <div className="bg-white pt-2 pb-4 border-b border-gray-100 sticky top-[60px] z-30 shadow-sm rounded-b-3xl">
-        <div className="px-6 mb-4 flex justify-between items-center">
-             <button onClick={handlePrevMonth} className="p-1 hover:bg-gray-100 rounded-full">
-               <ChevronLeft size={20} className="text-gray-600" />
-             </button>
-             <h3 className="font-bold text-gray-800 text-lg">
-               {viewDate.toLocaleDateString(language === 'zh' ? 'zh-HK' : 'en-US', { month: 'long', year: 'numeric' })}
-             </h3>
-             <button onClick={handleNextMonth} className="p-1 hover:bg-gray-100 rounded-full">
-               <ChevronRight size={20} className="text-gray-600" />
-             </button>
+      {!selectedSportType ? (
+        /* Discovery View: Sport Selection Grid (ICON-LOGO STYLE) */
+        <div className="px-4 py-8 animate-in fade-in slide-in-from-bottom-5 duration-500">
+          <div className="mb-8 text-center">
+            <h2 className="text-2xl font-black text-gray-800 mb-2">你想打咩波？</h2>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-4">
+            {DISCOVERY_SPORTS.map((sport) => {
+              const logo = SPORT_LOGOS[sport.type];
+              return (
+                <button
+                  key={sport.type}
+                  onClick={() => setSelectedSportType(sport.type)}
+                  className={`relative aspect-square rounded-[2rem] overflow-hidden flex flex-col items-center justify-center gap-3 border border-gray-100 shadow-sm hover:shadow-md transition-all transform active:scale-95 ${logo.bgColor}`}
+                >
+                  <div className="text-5xl drop-shadow-sm">
+                    {logo.icon}
+                  </div>
+                  <span className={`font-black text-lg ${logo.textColor}`}>
+                    {language === 'zh' ? sport.label_zh : sport.type}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <div className="px-4">
-            {renderCalendarGrid()}
-            <div className="text-center text-xs text-gray-400 mt-2">
-                {dateRange.end 
-                    ? `${dateRange.start} - ${dateRange.end}` 
-                    : dateRange.start ? `Selected: ${dateRange.start}` : 'Select a date'}
+      ) : (
+        /* Calendar & List View */
+        <div className="animate-in fade-in duration-300">
+          <div className="bg-white px-4 py-2 border-b flex items-center justify-between">
+            <button 
+              onClick={() => setSelectedSportType(null)}
+              className="flex items-center gap-1 text-sm font-bold text-gray-500 hover:text-primary transition-colors"
+            >
+              <ChevronLeft size={20} />
+              {t('back')}
+            </button>
+            <div className="flex items-center gap-2 bg-green-50 px-3 py-1 rounded-full border border-green-100">
+               <span className="text-lg">{SPORT_ICONS[selectedSportType]}</span>
+               <span className="text-xs font-bold text-primary">{selectedSportType}</span>
             </div>
+            <div className="w-10" /> {/* Spacer */}
+          </div>
+
+          <div className="bg-white pt-2 pb-4 border-b border-gray-100 sticky top-[60px] z-30 shadow-sm rounded-b-3xl">
+            <div className="px-6 mb-4 flex justify-between items-center">
+                 <button onClick={handlePrevMonth} className="p-1 hover:bg-gray-100 rounded-full">
+                   <ChevronLeft size={20} className="text-gray-600" />
+                 </button>
+                 <h3 className="font-bold text-gray-800 text-lg">
+                   {viewDate.toLocaleDateString(language === 'zh' ? 'zh-HK' : 'en-US', { month: 'long', year: 'numeric' })}
+                 </h3>
+                 <button onClick={handleNextMonth} className="p-1 hover:bg-gray-100 rounded-full">
+                   <ChevronRight size={20} className="text-gray-600" />
+                 </button>
+            </div>
+            <div className="px-4">
+                {renderCalendarGrid()}
+                
+                {/* DATE HINT UI: Appears after selecting start date */}
+                <div className="mt-4 flex flex-col items-center">
+                  <div className="text-center text-[10px] font-bold text-gray-400 bg-gray-50 px-3 py-1 rounded-full border border-gray-100">
+                      {dateRange.end 
+                          ? `${dateRange.start} - ${dateRange.end}` 
+                          : dateRange.start ? `Selected: ${dateRange.start}` : 'Select a date'}
+                  </div>
+                  
+                  {showDateHint && !dateRange.end && (
+                    <div className="mt-2 bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-2 animate-in fade-in slide-in-from-top-1 border border-blue-100">
+                      <Info size={14} className="shrink-0" />
+                      {t('date_range_hint')}
+                    </div>
+                  )}
+                </div>
+            </div>
+          </div>
+
+          <div className="px-4 py-4 space-y-3">
+             <div className="flex gap-2">
+                 <div className="relative flex-1">
+                     <button
+                       onClick={() => setShowLocationModal(true)}
+                       className={`w-full text-left bg-white border py-2 pl-3 pr-8 rounded-xl text-sm font-bold shadow-sm flex items-center overflow-hidden ${
+                         selectedDistricts.length > 0 
+                         ? 'border-primary text-primary ring-1 ring-primary/20' 
+                         : 'border-gray-200 text-gray-700'
+                       }`}
+                     >
+                       <span className="truncate">
+                         {selectedDistricts.length === 0 
+                           ? t('filter_location') + ': ' + t('filter_all')
+                           : `${selectedDistricts.length} ${t('filter_location')}`}
+                       </span>
+                     </button>
+                     <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                 </div>
+
+                 <div className="relative flex-1">
+                     <select 
+                       value={selectedLevel}
+                       onChange={(e) => setSelectedLevel(e.target.value)}
+                       className={`w-full appearance-none border text-gray-700 py-2 pl-3 pr-8 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-sm bg-white border-gray-200`}
+                     >
+                         <option value="All">{t('filter_level')}: {t('filter_all')}</option>
+                         {availableLevels.map(lvl => (
+                           <option key={lvl} value={lvl}>{t(lvl)}</option>
+                         ))}
+                     </select>
+                     <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                 </div>
+             </div>
+             
+             {availableModes.length > 0 && (
+                <div className="relative">
+                  <select 
+                    value={selectedMode}
+                    onChange={(e) => setSelectedLevelMode(e.target.value)}
+                    className={`w-full appearance-none border text-gray-700 py-2 pl-3 pr-8 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-sm bg-white border-gray-200`}
+                  >
+                      <option value="All">{t('filter_mode')}: {t('filter_all')}</option>
+                      {availableModes.map(m => (
+                        <option key={m} value={m}>{t(m)}</option>
+                      ))}
+                  </select>
+                  <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                </div>
+             )}
+          </div>
+
+          <div className="px-4 min-h-[300px]">
+             <div className="flex justify-between items-end mb-3">
+                <h3 className="font-bold text-lg text-gray-800">
+                    {filteredGames.length} {t('home_nearby')}
+                </h3>
+                <span className="text-xs text-gray-500">
+                    {dateRange.end ? 'Range Selected' : dateRange.start}
+                </span>
+             </div>
+             
+             {filteredGames.length > 0 ? (
+                 filteredGames.map(game => (
+                   <div key={game.id} onClick={() => navigate(`/game/${game.id}`)} className="cursor-pointer block">
+                     <GameCard game={game} />
+                   </div>
+                 ))
+             ) : (
+                 <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-gray-300 shadow-sm">
+                     <Search size={48} className="mx-auto text-gray-200 mb-4" />
+                     <h3 className="text-gray-500 font-bold">No games found</h3>
+                     <p className="text-gray-400 text-sm mt-1">Try changing dates or filters.</p>
+                     <button 
+                        onClick={() => {
+                            setSelectedDistricts([]);
+                            setSelectedLevel('All');
+                            setSelectedLevelMode('All');
+                            setDateRange({start: new Date().toISOString().split('T')[0], end: null});
+                            setShowDateHint(false);
+                        }}
+                        className="mt-4 text-primary font-bold text-sm hover:underline"
+                     >
+                         Clear Filters
+                     </button>
+                 </div>
+             )}
+          </div>
         </div>
-      </div>
-
-      <div className="px-4 py-4 space-y-3">
-         <div className="flex gap-2">
-             <div className="relative flex-1">
-                 <select 
-                   value={selectedSport}
-                   onChange={(e) => setSelectedSport(e.target.value)}
-                   className="w-full appearance-none bg-white border border-gray-200 text-gray-700 py-2 pl-3 pr-8 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-sm"
-                 >
-                     <option value="All">{t('filter_sport')}: {t('filter_all')}</option>
-                     {Object.values(SportType).map(s => (
-                         <option key={s} value={s}>{s}</option>
-                     ))}
-                 </select>
-                 <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-             </div>
-
-             <div className="relative flex-1">
-                 <button
-                   onClick={() => setShowLocationModal(true)}
-                   className={`w-full text-left bg-white border py-2 pl-3 pr-8 rounded-xl text-sm font-bold shadow-sm flex items-center overflow-hidden ${
-                     selectedDistricts.length > 0 
-                     ? 'border-primary text-primary ring-1 ring-primary/20' 
-                     : 'border-gray-200 text-gray-700'
-                   }`}
-                 >
-                   <span className="truncate">
-                     {selectedDistricts.length === 0 
-                       ? t('filter_location') + ': ' + t('filter_all')
-                       : `${selectedDistricts.length} ${t('filter_location')}`}
-                   </span>
-                 </button>
-                 <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-             </div>
-         </div>
-
-         <div className="flex gap-2">
-             <div className="relative flex-1">
-                 <select 
-                   value={selectedLevel}
-                   onChange={(e) => setSelectedLevel(e.target.value)}
-                   disabled={selectedSport === 'All'}
-                   className={`w-full appearance-none border text-gray-700 py-2 pl-3 pr-8 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-sm ${
-                       selectedSport === 'All' ? 'bg-gray-100 text-gray-400 border-gray-100' : 'bg-white border-gray-200'
-                   }`}
-                 >
-                     <option value="All">{t('filter_level')}: {t('filter_all')}</option>
-                     {availableLevels.map(lvl => (
-                       <option key={lvl} value={lvl}>{t(lvl)}</option>
-                     ))}
-                 </select>
-                 <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-             </div>
-
-             <div className="relative flex-1">
-                 <select 
-                   value={selectedMode}
-                   onChange={(e) => setSelectedMode(e.target.value)}
-                   disabled={selectedSport === 'All' || availableModes.length === 0}
-                   className={`w-full appearance-none border text-gray-700 py-2 pl-3 pr-8 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-sm ${
-                       selectedSport === 'All' || availableModes.length === 0 ? 'bg-gray-100 text-gray-400 border-gray-100' : 'bg-white border-gray-200'
-                   }`}
-                 >
-                     <option value="All">{t('filter_mode')}: {t('filter_all')}</option>
-                     {availableModes.map(m => (
-                       <option key={m} value={m}>{t(m)}</option>
-                     ))}
-                 </select>
-                 <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-             </div>
-         </div>
-      </div>
-
-      {showDateHint && (
-         <div className="fixed bottom-28 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-5 fade-in duration-300">
-             <div className="bg-gray-900/90 text-white px-4 py-2 rounded-full shadow-lg text-sm font-medium flex items-center gap-2">
-                <Info size={16} className="text-primary" />
-                {t('date_range_hint')}
-             </div>
-         </div>
       )}
-
-      <div className="px-4 min-h-[300px]">
-         <div className="flex justify-between items-end mb-3">
-            <h3 className="font-bold text-lg text-gray-800">
-                {filteredGames.length} {t('home_nearby')}
-            </h3>
-            <span className="text-xs text-gray-500">
-                {dateRange.end ? 'Range Selected' : dateRange.start}
-            </span>
-         </div>
-         
-         {filteredGames.length > 0 ? (
-             filteredGames.map(game => (
-               <div key={game.id} onClick={() => navigate(`/game/${game.id}`)} className="cursor-pointer block">
-                 <GameCard game={game} />
-               </div>
-             ))
-         ) : (
-             <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-gray-300 shadow-sm">
-                 <Filter size={48} className="mx-auto text-gray-200 mb-4" />
-                 <h3 className="text-gray-500 font-bold">No games found</h3>
-                 <p className="text-gray-400 text-sm mt-1">Try changing dates or filters.</p>
-                 <button 
-                    onClick={() => {
-                        setSelectedSport('All');
-                        setSelectedDistricts([]);
-                        setSelectedLevel('All');
-                        setSelectedMode('All');
-                        setDateRange({start: new Date().toISOString().split('T')[0], end: null});
-                        setShowDateHint(false);
-                    }}
-                    className="mt-4 text-primary font-bold text-sm hover:underline"
-                 >
-                     Clear Filters
-                 </button>
-             </div>
-         )}
-      </div>
     </div>
   );
 };

@@ -1,5 +1,6 @@
 
-import React, { useState, useEffect } from 'react';
+import * as React from 'react';
+import { useState, useEffect } from 'react';
 import { BADMINTON_LEVELS, TENNIS_LEVELS, GENERAL_LEVELS } from '../constants';
 import { Settings, Globe, ChevronRight, Shield, LogOut, Lock, Edit2, Save, BarChart2, DollarSign, Bell, Star, Users, CheckCircle } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';

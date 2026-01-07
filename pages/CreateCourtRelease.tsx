@@ -1,5 +1,6 @@
 
-import React, { useState, useMemo } from 'react';
+import * as React from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, CheckCircle, MapPin, Calendar, Clock, DollarSign, FileText, Check, AlertCircle } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -31,7 +32,6 @@ export const CreateCourtRelease: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
-  // Initialize district if empty
   const availableDistricts = useMemo(() => HK_REGIONS[formData.region] || [], [formData.region]);
   if (!formData.district && availableDistricts.length > 0) {
       setFormData(prev => ({...prev, district: availableDistricts[0]}));
@@ -55,10 +55,7 @@ export const CreateCourtRelease: React.FC = () => {
           }
           return newData;
       });
-      // Clear error
-      if (errors[field]) {
-          setErrors(prev => ({ ...prev, [field]: false }));
-      }
+      if (errors[field]) setErrors(prev => ({ ...prev, [field]: false }));
   };
 
   const togglePaymentMethod = (method: PaymentMethod) => {
@@ -76,25 +73,19 @@ export const CreateCourtRelease: React.FC = () => {
           alert("Please login first");
           return;
       }
-
-      // Validation
       const newErrors: Record<string, boolean> = {};
       if (!formData.date) newErrors.date = true;
       if (!formData.time) newErrors.time = true;
       if (!formData.venue) newErrors.venue = true;
       if (!formData.price) newErrors.price = true;
-
       if (Object.keys(newErrors).length > 0) {
           setErrors(newErrors);
-          // Scroll to top or alert
           alert(t('error_required'));
           return;
       }
 
       setIsSubmitting(true);
-
       const courtInfo = `${formData.venue} - ${formData.courtDetail || 'Court'}`;
-
       const newRelease: CourtRelease = {
           id: `cr_${Date.now()}`,
           hostId: user.id,
@@ -111,17 +102,13 @@ export const CreateCourtRelease: React.FC = () => {
           status: 'available',
           createdAt: new Date().toISOString()
       };
-
       addCourtRelease(newRelease);
-
       setTimeout(() => {
           setIsSubmitting(false);
           setShowSuccessModal(true);
-          
-          // Return to Court Release List page automatically AFTER 2 SECONDS
           setTimeout(() => {
-              navigate('/court-release');
-          }, 2000);
+              navigate('/');
+          }, 3000);
       }, 500);
   };
 
@@ -146,175 +133,55 @@ export const CreateCourtRelease: React.FC = () => {
         </div>
 
         <div className="p-4 max-w-md mx-auto space-y-6">
-            
-            {/* 1. Date */}
             <section>
                 <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">
-                    <Calendar size={16} className="text-secondary"/>
-                    {t('create_date')} <span className="text-red-500">*</span>
+                    <Calendar size={16} className="text-secondary"/> {t('create_date')}
                 </label>
-                <input 
-                  type="date" 
-                  min={today}
-                  value={formData.date}
-                  onChange={(e) => handleChange('date', e.target.value)}
-                  onClick={(e) => {
-                    try {
-                        (e.target as HTMLInputElement).showPicker();
-                    } catch (error) {
-                        // Ignore SecurityError in iframes
-                    }
-                  }}
-                  className={`w-full p-3 rounded-xl border outline-none focus:ring-2 bg-gray-800 text-white dark-date-picker placeholder-gray-500 ${errors.date ? 'border-red-500 ring-red-100' : 'border-gray-700 focus:ring-secondary'}`}
-                />
+                <input type="date" min={today} value={formData.date} onChange={(e) => handleChange('date', e.target.value)} className="w-full p-3 rounded-xl border border-gray-700 bg-gray-800 text-white dark-date-picker" />
             </section>
-
-            {/* 2. Time */}
             <section>
                 <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">
-                    <Clock size={16} className="text-secondary"/>
-                    {t('create_time')}
+                    <Clock size={16} className="text-secondary"/> {t('create_time')}
                 </label>
-                <input 
-                  type="text" 
-                  placeholder="e.g. 18:00 - 20:00"
-                  value={formData.time}
-                  onChange={(e) => handleChange('time', e.target.value)}
-                  className={`w-full p-3 rounded-xl border outline-none focus:ring-2 bg-gray-800 text-white placeholder-gray-500 ${errors.time ? 'border-red-500 ring-red-100' : 'border-gray-700 focus:ring-secondary'}`}
-                />
+                <input type="text" placeholder="e.g. 18:00 - 20:00" value={formData.time} onChange={(e) => handleChange('time', e.target.value)} className="w-full p-3 rounded-xl border border-gray-700 bg-gray-800 text-white" />
             </section>
-
-            {/* 3. Location (Region -> District -> Venue) */}
             <section className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-                <h3 className="text-gray-800 font-bold mb-3 flex items-center gap-2">
-                    <MapPin className="text-secondary" size={18} />
-                    {t('create_district')}
-                </h3>
+                <h3 className="text-gray-800 font-bold mb-3 flex items-center gap-2"><MapPin className="text-secondary" size={18} /> {t('create_district')}</h3>
                 <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="block text-xs text-gray-400 font-bold uppercase mb-1">{t('create_region')}</label>
-                            <select 
-                                value={formData.region}
-                                onChange={(e) => handleChange('region', e.target.value)}
-                                className="w-full p-2 rounded-lg border border-gray-200 bg-white text-sm"
-                            >
-                                {Object.values(Region).map(r => (
-                                    <option key={r} value={r}>{r}</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-xs text-gray-400 font-bold uppercase mb-1">{t('create_district')}</label>
-                            <select 
-                                value={formData.district}
-                                onChange={(e) => handleChange('district', e.target.value)}
-                                className="w-full p-2 rounded-lg border border-gray-200 bg-white text-sm"
-                            >
-                                {availableDistricts.map(d => (
-                                    <option key={d} value={d}>{HK_DISTRICTS_ZH[d]}</option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-                    <div>
-                        <label className="block text-xs text-gray-400 font-bold uppercase mb-1">{t('create_venue')}</label>
-                        <input 
-                            list="venues-list"
-                            type="text" 
-                            placeholder="- Select Venue -"
-                            value={formData.venue}
-                            onChange={(e) => handleChange('venue', e.target.value)}
-                            className={`w-full p-3 rounded-lg border outline-none transition-all bg-gray-800 text-white placeholder-gray-500 ${
-                              errors.venue ? 'border-red-500 focus:ring-red-200' : 'border-gray-700 focus:ring-secondary'
-                            }`}
-                        />
-                        <datalist id="venues-list">
-                            {availableVenues.map(v => (
-                                <option key={v} value={v} />
-                            ))}
-                        </datalist>
-                        {errors.venue && <p className="text-red-500 text-xs mt-1 flex items-center gap-1"><AlertCircle size={10}/> Venue is required</p>}
-                    </div>
+                    <select value={formData.region} onChange={(e) => handleChange('region', e.target.value)} className="w-full p-2 border border-gray-200 rounded-lg text-sm bg-white">
+                        {Object.values(Region).map(r => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                    <select value={formData.district} onChange={(e) => handleChange('district', e.target.value)} className="w-full p-2 border border-gray-200 rounded-lg text-sm bg-white">
+                        {availableDistricts.map(d => <option key={d} value={d}>{HK_DISTRICTS_ZH[d]}</option>)}
+                    </select>
+                    <input list="venues-list" type="text" placeholder="- Select Venue -" value={formData.venue} onChange={(e) => handleChange('venue', e.target.value)} className="w-full p-3 rounded-lg border border-gray-700 bg-gray-800 text-white" />
+                    <datalist id="venues-list">{availableVenues.map(v => <option key={v} value={v} />)}</datalist>
                 </div>
             </section>
-
-            {/* 4. Court Information (Detail) */}
             <section>
-                <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">
-                    <FileText size={16} className="text-secondary"/>
-                    {t('create_court_info')}
-                </label>
-                <input 
-                  type="text" 
-                  placeholder={t('create_court_info_ph')}
-                  value={formData.courtDetail}
-                  onChange={(e) => handleChange('courtDetail', e.target.value)}
-                  className="w-full p-3 rounded-xl border outline-none focus:ring-2 bg-gray-800 text-white placeholder-gray-500 border-gray-700 focus:ring-secondary"
-                />
+                <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2"><FileText size={16} className="text-secondary"/> {t('create_court_info')}</label>
+                <input type="text" placeholder={t('create_court_info_ph')} value={formData.courtDetail} onChange={(e) => handleChange('courtDetail', e.target.value)} className="w-full p-3 rounded-xl border border-gray-700 bg-gray-800 text-white" />
             </section>
-
-            {/* 5. Price */}
             <section>
-                <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">
-                    <DollarSign size={16} className="text-secondary"/>
-                    {t('create_price')}
-                </label>
-                <input 
-                    type="number" 
-                    value={formData.price}
-                    onChange={(e) => handleChange('price', e.target.value)}
-                    placeholder="100" 
-                    className={`w-full p-3 rounded-xl border outline-none focus:ring-2 text-lg font-bold bg-gray-800 text-white placeholder-gray-500 ${errors.price ? 'border-red-500 ring-red-100' : 'border-gray-700 focus:ring-secondary'}`}
-                />
+                <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2"><DollarSign size={16} className="text-secondary"/> {t('create_price')}</label>
+                <input type="number" value={formData.price} onChange={(e) => handleChange('price', e.target.value)} placeholder="100" className="w-full p-3 rounded-xl border border-gray-700 bg-gray-800 text-white font-bold text-lg" />
             </section>
-
-            {/* 6. Payment Method */}
             <section>
                 <label className="block text-sm font-bold text-gray-700 mb-2">{t('create_methods')}</label>
                 <div className="flex gap-2 flex-wrap">
                     {[PaymentMethod.PAYME, PaymentMethod.FPS, PaymentMethod.CASH].map((method) => (
-                         <label 
-                           key={method}
-                           className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition select-none ${
-                               formData.paymentMethods.includes(method) 
-                               ? 'bg-blue-50 border-secondary text-secondary' 
-                               : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
-                           }`}
-                         >
-                             <input 
-                               type="checkbox" 
-                               className="hidden"
-                               checked={formData.paymentMethods.includes(method)}
-                               onChange={() => togglePaymentMethod(method)}
-                             />
-                             <div className={`w-4 h-4 rounded flex items-center justify-center border ${
-                                 formData.paymentMethods.includes(method) ? 'bg-secondary border-secondary' : 'border-gray-300 bg-white'
-                             }`}>
-                                 {formData.paymentMethods.includes(method) && <Check size={12} className="text-white" />}
-                             </div>
+                         <label key={method} className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer ${formData.paymentMethods.includes(method) ? 'bg-blue-50 border-secondary text-secondary' : 'bg-gray-50 border-gray-200'}`}>
+                             <input type="checkbox" className="hidden" checked={formData.paymentMethods.includes(method)} onChange={() => togglePaymentMethod(method)} />
                              <span className="text-sm font-medium">{method}</span>
                          </label>
                     ))}
                 </div>
             </section>
-
-            {/* 7. Remark */}
             <section>
                 <label className="block text-sm font-bold text-gray-700 mb-2">{t('create_desc')}</label>
-                <textarea
-                    value={formData.remark}
-                    onChange={(e) => handleChange('remark', e.target.value)}
-                    placeholder="Remarks..."
-                    className="w-full p-3 rounded-lg border outline-none min-h-[100px] resize-none bg-gray-800 text-white placeholder-gray-500 border-gray-700 focus:ring-2 focus:ring-secondary"
-                />
+                <textarea value={formData.remark} onChange={(e) => handleChange('remark', e.target.value)} placeholder="Remarks..." className="w-full p-3 rounded-lg border border-gray-700 bg-gray-800 text-white min-h-[100px] resize-none" />
             </section>
-
-            <button 
-                onClick={handleSubmit}
-                disabled={isSubmitting}
-                className="w-full py-4 bg-secondary text-white font-bold rounded-xl shadow-lg hover:bg-gray-800 transition-all transform active:scale-95 disabled:opacity-70"
-            >
+            <button onClick={handleSubmit} disabled={isSubmitting} className="w-full py-4 bg-secondary text-white font-bold rounded-xl shadow-lg hover:bg-gray-800 active:scale-95 disabled:opacity-70">
                 {isSubmitting ? t('loading') : t('create_release_btn')}
             </button>
         </div>

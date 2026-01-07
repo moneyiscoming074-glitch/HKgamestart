@@ -1,5 +1,6 @@
 
-import React, { useState } from 'react';
+import * as React from 'react';
+import { useState } from 'react';
 import { X, Check } from 'lucide-react';
 import { Region, District } from '../types';
 import { HK_REGIONS, HK_DISTRICTS_ZH } from '../constants';

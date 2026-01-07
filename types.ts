@@ -5,6 +5,7 @@ export enum SportType {
   BASKETBALL = 'Basketball',
   SOCCER = 'Soccer',
   TABLE_TENNIS = 'Table Tennis',
+  PICKLEBALL = 'Pickleball',
   OTHER = 'Other'
 }
 

@@ -1,5 +1,6 @@
 
-import React, { useState, useEffect } from 'react';
+import * as React from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, MapPin, Calendar, DollarSign, Share2, CheckCircle, Upload, ShieldCheck, XCircle, Star, AlertCircle, MessageCircle } from 'lucide-react';
 import { SPORT_ICONS, HK_DISTRICTS_ZH } from '../constants';

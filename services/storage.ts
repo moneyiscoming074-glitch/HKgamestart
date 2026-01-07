@@ -83,6 +83,11 @@ export const getUserById = (id: string): User | undefined => {
   return users.find(u => u.id === id);
 };
 
+export const getUserByEmail = (email: string): User | undefined => {
+  const users = getUsers();
+  return users.find(u => u.email.toLowerCase() === email.toLowerCase());
+};
+
 export const saveUser = (updatedUser: User) => {
   const users = getUsers();
   const index = users.findIndex(u => u.id === updatedUser.id);

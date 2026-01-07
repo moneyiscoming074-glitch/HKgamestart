@@ -1,5 +1,6 @@
 
-import React, { useState, useMemo } from 'react';
+import * as React from 'react';
+import { useState, useMemo } from 'react';
 import { X, Trophy, MapPin, Calendar, Users, DollarSign, ChevronDown, AlertCircle } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { District, Region, SportType, Tournament } from '../types';

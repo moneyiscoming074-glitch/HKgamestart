@@ -1,12 +1,26 @@
 
-import React, { useState, useEffect } from 'react';
+import * as React from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Bell, ChevronLeft, ChevronRight, MapPin, Clock, DollarSign, Info } from 'lucide-react';
+import { Plus, Bell, ChevronLeft, ChevronRight, MapPin, Clock, Filter, ChevronDown, Search } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getCourtReleases } from '../services/storage';
-import { CourtRelease } from '../types';
+import { CourtRelease, SportType } from '../types';
 import { HK_DISTRICTS_ZH, SPORT_ICONS } from '../constants';
+import { LocationFilterModal } from '../components/LocationFilterModal';
+
+// Sport Filter Options
+const SPORT_FILTER_OPTIONS = [
+  { type: 'All', label: '全部' },
+  { type: SportType.BADMINTON, label: '羽毛球' },
+  { type: SportType.TENNIS, label: '網球' },
+  { type: SportType.BASKETBALL, label: '籃球' },
+  { type: SportType.SOCCER, label: '足球' },
+  { type: SportType.TABLE_TENNIS, label: '乒乓球' },
+  { type: SportType.PICKLEBALL, label: '匹克球' },
+  { type: SportType.OTHER, label: '其他' }
+];
 
 export const CourtReleaseList: React.FC = () => {
   const { t, language } = useLanguage();
@@ -14,6 +28,11 @@ export const CourtReleaseList: React.FC = () => {
   const [releases, setReleases] = useState<CourtRelease[]>([]);
   const [viewDate, setViewDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  
+  // Filter States
+  const [selectedSport, setSelectedSport] = useState<string>('All');
+  const [selectedDistricts, setSelectedDistricts] = useState<string[]>([]);
+  const [showLocationModal, setShowLocationModal] = useState(false);
 
   useEffect(() => {
     setReleases(getCourtReleases());
@@ -109,10 +128,22 @@ export const CourtReleaseList: React.FC = () => {
     );
   };
 
-  const filteredReleases = releases.filter(r => r.date === selectedDate);
+  const filteredReleases = releases.filter(r => {
+      const dateMatch = r.date === selectedDate;
+      const sportMatch = selectedSport === 'All' || r.sport === selectedSport;
+      const districtMatch = selectedDistricts.length === 0 || selectedDistricts.includes(r.district);
+      return dateMatch && sportMatch && districtMatch;
+  });
 
   return (
     <div className="pb-4 min-h-screen bg-gray-50 relative">
+      <LocationFilterModal 
+          isOpen={showLocationModal} 
+          onClose={() => setShowLocationModal(false)} 
+          selectedDistricts={selectedDistricts}
+          onApply={setSelectedDistricts}
+      />
+
       {/* Header */}
       <header className="bg-white sticky top-0 z-40 px-4 py-3 shadow-sm flex justify-between items-center">
          <div className="flex items-center gap-3">
@@ -149,69 +180,100 @@ export const CourtReleaseList: React.FC = () => {
         </div>
         <div className="px-4">
             {renderCalendarGrid()}
-            <div className="text-center text-xs text-gray-400 mt-2">
-                {selectedDate}
-            </div>
         </div>
       </div>
 
+      {/* NEW: Filter Bar */}
+      <div className="px-4 py-4 space-y-4">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              {SPORT_FILTER_OPTIONS.map(opt => (
+                  <button
+                    key={opt.type}
+                    onClick={() => setSelectedSport(opt.type)}
+                    className={`px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
+                        selectedSport === opt.type 
+                        ? 'bg-secondary text-white border-secondary shadow-md' 
+                        : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                      {opt.type !== 'All' && <span className="mr-1">{SPORT_ICONS[opt.type as SportType]}</span>}
+                      {opt.label}
+                  </button>
+              ))}
+          </div>
+
+          <button
+              onClick={() => setShowLocationModal(true)}
+              className={`w-full text-left bg-white border py-2.5 px-4 rounded-xl text-sm font-bold shadow-sm flex items-center justify-between group transition-all ${
+                  selectedDistricts.length > 0 
+                  ? 'border-secondary text-secondary ring-1 ring-secondary/10' 
+                  : 'border-gray-200 text-gray-700'
+              }`}
+          >
+              <div className="flex items-center gap-2">
+                  <MapPin size={18} className={selectedDistricts.length > 0 ? 'text-secondary' : 'text-gray-400'} />
+                  <span>
+                    {selectedDistricts.length === 0 
+                      ? t('filter_location') + ': ' + t('filter_all')
+                      : `${selectedDistricts.length} ${t('filter_location')} 已選`}
+                  </span>
+              </div>
+              <ChevronDown size={18} className="text-gray-400 group-hover:text-secondary transition-colors" />
+          </button>
+      </div>
+
       {/* List */}
-      <div className="px-4 py-4 space-y-3">
-          <h3 className="font-bold text-gray-800 flex items-center gap-2">
-              Available Courts
-              <span className="text-xs font-normal text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">{filteredReleases.length}</span>
-          </h3>
+      <div className="px-4 py-2 space-y-3">
+          <div className="flex justify-between items-center mb-3">
+              <h3 className="font-bold text-gray-800 flex items-center gap-2">
+                  {t('court_release_title')}
+              </h3>
+              <span className="text-xs font-bold text-gray-400">{selectedDate}</span>
+          </div>
 
           {filteredReleases.length > 0 ? (
               filteredReleases.map(release => (
-                  <div key={release.id} onClick={() => navigate(`/court-release/${release.id}`)} className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer">
-                      <div className="flex justify-between items-start mb-3">
-                          <div className="flex gap-3">
-                              <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center text-2xl border border-blue-100 shrink-0">
-                                  {SPORT_ICONS[release.sport || 'OTHER']}
-                              </div>
-                              <div>
-                                  <div className="font-bold text-gray-800 text-base">{release.courtInfo}</div>
-                                  <div className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-                                      <span className="bg-gray-100 px-2 py-0.5 rounded text-gray-600 font-medium whitespace-nowrap">
-                                          {HK_DISTRICTS_ZH[release.district]}
-                                      </span>
-                                      <span>•</span>
-                                      <span>{release.host.name}</span>
-                                  </div>
-                              </div>
-                          </div>
-                          <div className="text-right">
-                              <div className="font-bold text-lg text-secondary">${release.price}</div>
-                          </div>
-                      </div>
+                <div 
+                    key={release.id} 
+                    onClick={() => navigate(`/court-release/${release.id}`)} 
+                    className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-all cursor-pointer flex gap-4 animate-in fade-in slide-in-from-bottom-2"
+                >
+                    <div className={`w-20 h-20 rounded-xl shrink-0 border border-gray-100 flex items-center justify-center text-4xl bg-gray-50`}>
+                        {SPORT_ICONS[release.sport || SportType.OTHER]}
+                    </div>
+                    <div className="flex-1 min-w-0 flex flex-col justify-between">
+                        <div className="min-w-0">
+                            <div className="flex justify-between items-start">
+                                <h4 className="font-bold text-gray-800 text-sm truncate">{release.courtInfo}</h4>
+                                <div className="font-black text-sm text-secondary ml-2 shrink-0">${release.price}</div>
+                            </div>
+                            <div className="flex items-center gap-1.5 mt-1">
+                                <span className="bg-blue-50 text-secondary text-[10px] px-1.5 py-0.5 rounded font-bold uppercase">
+                                    {HK_DISTRICTS_ZH[release.district]}
+                                </span>
+                                <span className="text-[10px] text-gray-400 truncate">{release.host.name}</span>
+                            </div>
+                        </div>
 
-                      <div className="space-y-2 text-sm text-gray-600 border-t border-gray-50 pt-3">
-                          <div className="flex items-center gap-2">
-                              <Clock size={16} className="text-gray-400" />
-                              <span className="font-medium text-gray-800">{release.time}</span>
-                          </div>
-                          {release.remark && (
-                              <div className="flex items-start gap-2">
-                                  <Info size={16} className="text-gray-400 mt-0.5 shrink-0" />
-                                  <span className="italic text-gray-500 text-xs line-clamp-2">{release.remark}</span>
-                              </div>
-                          )}
-                      </div>
-                      
-                      <button className="w-full mt-3 py-2 bg-secondary text-white rounded-lg font-bold text-sm hover:bg-gray-800 transition-colors">
-                          Details / Contact Host
-                      </button>
-                  </div>
+                        <div className="flex items-center gap-2 text-xs text-gray-600 mt-2">
+                            <Clock size={14} className="text-gray-400" />
+                            <span className="font-bold">{release.time}</span>
+                        </div>
+                    </div>
+                </div>
               ))
           ) : (
-              <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-gray-300">
-                  <p className="text-gray-400 text-sm">No courts available for this date.</p>
+              <div className="text-center py-20 bg-white rounded-3xl border border-dashed border-gray-300">
+                  <Search size={48} className="mx-auto text-gray-200 mb-4" />
+                  <p className="text-gray-400 text-sm font-bold">沒有符合條件的場地</p>
                   <button 
-                    onClick={() => navigate('/create-release')}
+                    onClick={() => {
+                        setSelectedSport('All');
+                        setSelectedDistricts([]);
+                    }}
                     className="mt-4 text-secondary font-bold text-sm hover:underline"
                   >
-                      {t('create_release_btn')}
+                      重置過濾條件
                   </button>
               </div>
           )}

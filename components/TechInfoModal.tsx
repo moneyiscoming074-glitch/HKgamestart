@@ -1,5 +1,6 @@
 
-import React, { useState } from 'react';
+import * as React from 'react';
+import { useState } from 'react';
 import { X, BookOpen, Rocket, Code } from 'lucide-react';
 import { TECH_STACK_INFO_EN, TECH_STACK_INFO_ZH, LAUNCH_INFO_EN, LAUNCH_INFO_ZH } from '../constants';
 
