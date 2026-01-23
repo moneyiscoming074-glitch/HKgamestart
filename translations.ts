@@ -7,6 +7,15 @@ type TranslationKeys = {
 
 export const translations: Record<Language, TranslationKeys> = {
   en: {
+    qr_code_title: "Activity Receipt",
+    qr_code_hint: "Show this to the host at the venue for check-in",
+    qr_scan_btn: "Scan Attendance",
+    qr_scan_success: "Attendance Confirmed!",
+    qr_scan_error: "Invalid QR Code",
+    qr_status_attended: "Attended",
+    qr_funds_released: "Funds Released",
+    qr_view_receipt: "View QR Receipt",
+    qr_manual_checkin: "Manual Check-in",
     nav_play: 'Play',
     nav_search: 'Search',
     nav_tournament: 'Tournament',
@@ -38,6 +47,9 @@ export const translations: Record<Language, TranslationKeys> = {
     mode_11_hard: "11-a-side (Hard)",
     mode_7_grass: "7-a-side (Grass)",
     mode_11_grass: "11-a-side (Grass)",
+    mode_vol_6v6: "Indoor 6v6",
+    mode_vol_2v2: "Beach 2v2",
+    mode_vol_mixed: "Mixed Team",
     lvl_bad_1: "Butterfly (Beg-)",
     lvl_bad_2: "Happy (Beg)",
     lvl_bad_3: "Beginner",
@@ -55,13 +67,26 @@ export const translations: Record<Language, TranslationKeys> = {
     lvl_tennis_35: "3.5 Intermediate Player",
     lvl_tennis_40: "4.0 Intermediate-Advanced Player",
     lvl_tennis_45: "4.5 Advanced Player",
+    lvl_vol_c: "C (Beginner)",
+    lvl_vol_b: "B (Elementary)",
+    lvl_vol_bb: "BB (Intermediate)",
+    lvl_vol_a: "A (Advanced)",
+    lvl_vol_aa: "AA (Expert)",
+    lvl_pickle_10_15: "1.0-1.5 Beginner",
+    lvl_pickle_20: "2.0 Novice",
+    lvl_pickle_25: "2.5 Solid Novice",
+    lvl_pickle_30: "3.0 Low Intermediate",
+    lvl_pickle_35: "3.5 Intermediate",
+    lvl_pickle_40: "4.0 High Intermediate",
+    lvl_pickle_45: "4.5 Advanced",
+    lvl_pickle_50: "5.0 Pro",
     lvl_gen_1: "Recreational",
     lvl_gen_2: "Amateur",
     lvl_gen_3: "Pro",
-    region_hk: "HK Island",
-    region_kln: "Kowloon",
-    region_nt: "New Territories",
-    region_island: "Islands",
+    region_hong_kong_island: "HK Island",
+    region_kowloon: "Kowloon",
+    region_new_territories: "New Territories",
+    region_islands: "Islands",
     card_spots_left: "spots left",
     card_full: "Full",
     card_join: "Join",
@@ -121,6 +146,7 @@ export const translations: Record<Language, TranslationKeys> = {
     create_mode: "Mode",
     create_sport_other_ph: "Please specify sport",
     create_remarks_ph: "Any specific rules, gathering point, or notes?",
+    create_host_joins: "Host will participate (Free)",
     publish_success: "Published Successfully!",
     error_required: "This field is required",
     error_payment_required: "Select at least one payment method",
@@ -138,15 +164,11 @@ export const translations: Record<Language, TranslationKeys> = {
     loading: "Loading...",
     confirm: "Confirm",
     reset: "Reset",
-
-    // Messenger
     messenger_title: "Messages",
     messenger_placeholder: "Type a message...",
     messenger_send: "Send",
     messenger_no_convos: "No conversations yet. Join a game to chat!",
     messenger_select: "Select a conversation to start chatting.",
-
-    // Big Data / Reputation
     stats_title: "Player Stats",
     stats_self_assess: "Self-Assessed Levels",
     stats_level_accuracy: "Level Accuracy",
@@ -154,7 +176,6 @@ export const translations: Record<Language, TranslationKeys> = {
     stats_no_reviews: "No reviews yet.",
     stats_matches: "Matches Level",
     stats_mismatch: "Mismatch",
-    
     rate_title: "Rate User",
     rate_host_title: "Rate Host / Game",
     rate_assessed_level: "Assessed Level:",
@@ -169,22 +190,15 @@ export const translations: Record<Language, TranslationKeys> = {
     rate_submit: "Submit Rating",
     rate_success: "Rating Submitted!",
     rate_cancel_modify: "Cancel Modification",
-    
     profile_edit_levels: "Edit My Levels",
     profile_level_hint: "Set your level for each sport to help others.",
-
-    // Payment Info
     profile_payment_info: "My Payment Info",
     profile_payme: "PayMe Link/Code",
     profile_fps: "FPS ID / Phone",
     profile_payment_hint: "These details will be pre-filled when you host a game.",
-    
-    // History Review
     history_rate_btn: "Rate / Review",
     history_rated: "Rated",
     history_no_games: "No games found in this list.",
-
-    // Complaint
     complaint_btn: "Report / Appeal",
     complaint_title: "Submit Appeal",
     complaint_reason: "Reason",
@@ -195,11 +209,7 @@ export const translations: Record<Language, TranslationKeys> = {
     complaint_evidence_ph: "Please describe clearly. For 'No-Show', confirm you were there on time. Paste image links if possible.",
     complaint_submit: "Submit Report",
     complaint_success: "Report submitted. Support will review.",
-
-    // Date Hint
     date_range_hint: "Select an end date to view a range (Max 7 days)",
-
-    // Tournament
     tournament_title: "Tournaments",
     tournament_organizer: "Organizer",
     tournament_teams: "Teams",
@@ -212,8 +222,6 @@ export const translations: Record<Language, TranslationKeys> = {
     tournament_registered: "Registered",
     tournament_fee_team: "Team Fee",
     tournament_view_details: "View Details",
-
-    // Notifications & Subscriptions
     notif_title: "Notifications",
     notif_empty: "No new notifications",
     notif_mark_all: "Mark All Read",
@@ -225,8 +233,26 @@ export const translations: Record<Language, TranslationKeys> = {
     sub_unfollow_btn: "Unfollow",
     sub_hint: "Receive alerts when followed hosts or districts have new games.",
     sub_districts_count: "Districts Alert",
+    profile_income_records: "Payment Records",
+    income_total_receivable: "Total Receivable",
+    income_already_payout: "Already Transferred",
+    income_pending_payout: "Pending Collection",
+    income_payout_btn: "One-click Transfer",
+    income_payout_hint: "Funds expected in 1 business day",
+    income_event_count: "Total Events",
+    income_participants: "Joined",
+    income_payout_success: "Application submitted. Expected arrival in 1 business day.",
   },
   zh: {
+    qr_code_title: "活動電子收據",
+    qr_code_hint: "到達場地時，請向場主出示此 QR Code 進行點名",
+    qr_scan_btn: "點名出席",
+    qr_scan_success: "點名成功！出席已確認",
+    qr_scan_error: "無效的 QR Code",
+    qr_status_attended: "已出席",
+    qr_funds_released: "款項已過賬",
+    qr_view_receipt: "查看 QR 收據",
+    qr_manual_checkin: "手動點名",
     nav_play: '搵腳',
     nav_search: '搜尋',
     nav_tournament: '比賽',
@@ -244,7 +270,7 @@ export const translations: Record<Language, TranslationKeys> = {
     create_court_info: "場地資訊",
     create_court_info_ph: "例如：5號場, 近門口",
     filter_all: "全部",
-    filter_sport: "運動",
+    filter_sport: "運動項目",
     filter_location: "地區",
     filter_location_select: "選擇地區",
     filter_level: "等級",
@@ -258,6 +284,9 @@ export const translations: Record<Language, TranslationKeys> = {
     mode_11_hard: "11人石地",
     mode_7_grass: "7人草地",
     mode_11_grass: "11人草地",
+    mode_vol_6v6: "6v6 室內",
+    mode_vol_2v2: "2v2 沙排",
+    mode_vol_mixed: "男女混合",
     lvl_bad_1: "撲蝶",
     lvl_bad_2: "快樂",
     lvl_bad_3: "初級",
@@ -275,13 +304,26 @@ export const translations: Record<Language, TranslationKeys> = {
     lvl_tennis_35: "3.5 Intermediate Player",
     lvl_tennis_40: "4.0 Intermediate-Advanced Player",
     lvl_tennis_45: "4.5 Advanced Player",
+    lvl_vol_c: "C (初學/新手)",
+    lvl_vol_b: "B (基礎/初中級)",
+    lvl_vol_bb: "BB (中高級)",
+    lvl_vol_a: "A (高階/進階)",
+    lvl_vol_aa: "AA (專家)",
+    lvl_pickle_10_15: "1.0-1.5 初學者",
+    lvl_pickle_20: "2.0 入門",
+    lvl_pickle_25: "2.5 穩定入門",
+    lvl_pickle_30: "3.0 初中級",
+    lvl_pickle_35: "3.5 中級",
+    lvl_pickle_40: "4.0 中高級",
+    lvl_pickle_45: "4.5 高級",
+    lvl_pickle_50: "5.0 專業",
     lvl_gen_1: "低級 (快樂)",
     lvl_gen_2: "中級 (業餘)",
     lvl_gen_3: "高級 (專業)",
-    region_hk: "香港島",
-    region_kln: "九龍",
-    region_nt: "新界",
-    region_island: "離島",
+    region_hong_kong_island: "香港島",
+    region_kowloon: "九龍",
+    region_new_territories: "新界",
+    region_islands: "離島",
     card_spots_left: "個位剩",
     card_full: "滿員",
     card_join: "報名",
@@ -341,6 +383,7 @@ export const translations: Record<Language, TranslationKeys> = {
     create_mode: "賽制",
     create_sport_other_ph: "請註明運動項目",
     create_remarks_ph: "例如：集合地點、特別規則、聯絡方式...",
+    create_host_joins: "場主同時參與 (不收費)",
     publish_success: "發布成功!",
     error_required: "此欄位為必填",
     error_payment_required: "請至少選擇一種付款方式",
@@ -358,15 +401,11 @@ export const translations: Record<Language, TranslationKeys> = {
     loading: "載入中...",
     confirm: "確認",
     reset: "重置",
-
-    // Messenger
     messenger_title: "即時通訊",
     messenger_placeholder: "輸入訊息...",
     messenger_send: "發送",
     messenger_no_convos: "暫無對話，參加活動後可與場主聯絡！",
     messenger_select: "選擇對話開始聊天。",
-
-    // Big Data
     stats_title: "玩家大數據",
     stats_self_assess: "自定義等級",
     stats_level_accuracy: "等級準繩度",
@@ -374,7 +413,6 @@ export const translations: Record<Language, TranslationKeys> = {
     stats_no_reviews: "暫無評價",
     stats_matches: "符合等級",
     stats_mismatch: "不符",
-
     rate_title: "評價參加者",
     rate_host_title: "評價場主 / 活動",
     rate_assessed_level: "評估等級:",
@@ -389,22 +427,15 @@ export const translations: Record<Language, TranslationKeys> = {
     rate_submit: "提交評價",
     rate_success: "評價已提交!",
     rate_cancel_modify: "取消修改",
-
     profile_edit_levels: "編輯我的運動等級",
     profile_level_hint: "設定等級讓場主更了解你",
-
-    // Payment Info
     profile_payment_info: "常用收款資訊",
     profile_payme: "PayMe 連結/代碼",
     profile_fps: "轉數快 ID / 電話",
     profile_payment_hint: "設定後，開場時會自動填入此收款資訊。",
-
-    // History Review
     history_rate_btn: "評價 / 給分",
     history_rated: "已評價",
     history_no_games: "此列表中暫無活動",
-
-    // Complaint
     complaint_btn: "申訴 / 舉報",
     complaint_title: "提交申訴",
     complaint_reason: "原因",
@@ -415,25 +446,15 @@ export const translations: Record<Language, TranslationKeys> = {
     complaint_evidence_ph: "請詳細描述情況。如屬'場主失蹤'，請提供你在場的照片或截圖連結證明。",
     complaint_submit: "提交申訴",
     complaint_success: "申訴已提交，平台支援將會跟進。",
-
-    // Date Hint
     date_range_hint: "請選擇結束日期以查看範圍 (最多7日)",
-
-    // Tournament
     tournament_title: "熱門比賽",
     tournament_organizer: "主辦機構",
     tournament_teams: "隊伍",
     tournament_status_open: "接受報名",
     tournament_status_full: "額滿",
     tournament_status_closed: "已截止",
-    create_tournament_title: "新增比賽",
-    create_tournament_btn: "發布比賽",
-    tournament_register: "球隊報名",
-    tournament_registered: "已報名",
     tournament_fee_team: "每隊費用",
     tournament_view_details: "查看詳情 / 報名",
-
-    // Notifications & Subscriptions
     notif_title: "通知中心",
     notif_empty: "暫無新通知",
     notif_mark_all: "全部已讀",
@@ -445,5 +466,14 @@ export const translations: Record<Language, TranslationKeys> = {
     sub_unfollow_btn: "取消追蹤",
     sub_hint: "當追蹤的場主或地區有新活動時，你會收到通知。",
     sub_districts_count: "個地區",
+    profile_income_records: "收款記錄",
+    income_total_receivable: "可收取帳目總計",
+    income_already_payout: "已過帳數目",
+    income_pending_payout: "待收取帳目",
+    income_payout_btn: "一鍵過帳",
+    income_payout_hint: "款項預計一個工作天到帳",
+    income_event_count: "活動總計",
+    income_participants: "報名人數",
+    income_payout_success: "過帳申請已提交，預計一個工作天內到帳。",
   }
 };

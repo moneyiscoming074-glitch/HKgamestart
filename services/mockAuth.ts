@@ -1,15 +1,17 @@
 
 import { User } from '../types';
-import { getUsers, saveUser, getUserByEmail } from './storage';
+import { getUsers, saveUser, getUserByEmail, checkPassword, updateUserPassword } from './storage';
 
 export const mockLogin = async (email: string, password: string): Promise<User> => {
   return new Promise((resolve, reject) => {
     setTimeout(() => {
       const user = getUserByEmail(email);
       if (user) {
-        // In a real app, we would check password hash here.
-        // For this demo, we accept any password as long as the email exists.
-        resolve(user);
+        if (checkPassword(email, password)) {
+            resolve(user);
+        } else {
+            reject(new Error("Invalid password"));
+        }
       } else {
         reject(new Error("User not found or invalid credentials"));
       }
@@ -39,8 +41,10 @@ export const mockSignup = async (email: string, password: string, name: string):
         subscriptions: { hosts: [], districts: [] }
       };
       
-      // Save directly to storage
+      // Save user profile
       saveUser(newUser);
+      // Save user password
+      updateUserPassword(email, password);
       
       resolve(newUser);
     }, 800);

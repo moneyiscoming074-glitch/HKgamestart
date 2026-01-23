@@ -55,7 +55,7 @@ export const TournamentDetails: React.FC = () => {
   };
 
   return (
-    <div className="bg-white min-h-screen pb-32 relative">
+    <div className="max-w-md mx-auto min-h-screen bg-white shadow-2xl border-x border-gray-200 pb-32 relative overflow-x-hidden font-sans">
        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
 
        {/* Hero Image */}

@@ -5,7 +5,7 @@ import { X, Star, CheckCircle, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { LevelFeedback, Review, SportType } from '../types';
 import { addReview } from '../services/storage';
-import { BADMINTON_LEVELS, GENERAL_LEVELS, TENNIS_LEVELS } from '../constants';
+import { BADMINTON_LEVELS, GENERAL_LEVELS, TENNIS_LEVELS, VOLLEYBALL_LEVELS, PICKLEBALL_LEVELS } from '../constants';
 
 interface ReviewModalProps {
   isOpen: boolean;
@@ -40,6 +40,8 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
   const levelOptions = useMemo(() => {
       if (sport === SportType.BADMINTON) return BADMINTON_LEVELS;
       if (sport === SportType.TENNIS) return TENNIS_LEVELS;
+      if (sport === SportType.VOLLEYBALL) return VOLLEYBALL_LEVELS;
+      if (sport === SportType.PICKLEBALL) return PICKLEBALL_LEVELS;
       return GENERAL_LEVELS;
   }, [sport]);
 

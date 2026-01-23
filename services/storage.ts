@@ -11,7 +11,9 @@ const KEYS = {
   CURRENT_USER: 'playo_current_user_id',
   TOURNAMENTS: 'playo_tournaments',
   NOTIFICATIONS: 'playo_notifications',
-  MESSAGES: 'playo_messages'
+  MESSAGES: 'playo_messages',
+  PASSWORDS: 'playo_user_passwords',
+  TOURNAMENT_REGS: 'playo_tournament_registrations'
 };
 
 const initStorage = () => {
@@ -24,8 +26,67 @@ const initStorage = () => {
       { ...MOCK_USER, id: 'h4', name: 'David Lee', email: 'david@test.com', avatarUrl: 'https://picsum.photos/104/104', rating: 4.6, subscriptions: { hosts: [], districts: [] } }
     ];
     localStorage.setItem(KEYS.USERS, JSON.stringify(users));
+    
+    const passwords: Record<string, string> = {};
+    users.forEach(u => passwords[u.email.toLowerCase()] = 'password123');
+    localStorage.setItem(KEYS.PASSWORDS, JSON.stringify(passwords));
   }
-  if (!localStorage.getItem(KEYS.GAMES)) localStorage.setItem(KEYS.GAMES, JSON.stringify(MOCK_GAMES));
+
+  if (!localStorage.getItem(KEYS.TOURNAMENT_REGS)) {
+    localStorage.setItem(KEYS.TOURNAMENT_REGS, JSON.stringify([]));
+  }
+
+  const pastGame: Game = {
+    id: 'g_past_test',
+    hostId: 'h2',
+    host: { id: 'h2', name: 'Sarah Wong', email: 'sarah@test.com', avatarUrl: 'https://picsum.photos/102/102', rating: 4.8, gamesHosted: 12, gamesPlayed: 10 },
+    title: '過往活動測試 (已結束)',
+    sport: SportType.BADMINTON,
+    date: '2024-01-01',
+    time: '10:00 - 12:00',
+    district: District.WAN_CHAI,
+    location: '港灣道體育館',
+    price: 60,
+    paymentMethods: [PaymentMethod.FPS],
+    maxPlayers: 6,
+    currentPlayers: 2,
+    level: 'lvl_bad_5',
+    mode: 'mode_double',
+    participantIds: ['u1', 'h2'] 
+  };
+
+  const pastHostedGame: Game = {
+    id: 'g_past_hosted_test',
+    hostId: 'u1', 
+    host: MOCK_USER,
+    title: '我舉辦的過往活動 (已結束)',
+    sport: SportType.TENNIS,
+    date: '2024-01-05',
+    time: '14:00 - 16:00',
+    district: District.YAU_TSIM_MONG,
+    location: '京士柏網球場',
+    price: 100,
+    paymentMethods: [PaymentMethod.PAYME],
+    maxPlayers: 4,
+    currentPlayers: 2,
+    level: 'lvl_tennis_30',
+    mode: 'mode_single',
+    participantIds: ['u1', 'u_dummy']
+  };
+
+  if (!localStorage.getItem(KEYS.GAMES)) {
+    localStorage.setItem(KEYS.GAMES, JSON.stringify([...MOCK_GAMES, pastGame, pastHostedGame]));
+    const pastParts: Participant[] = [
+        { id: 'p_past_1', gameId: 'g_past_test', userId: 'u1', user: MOCK_USER, status: 'confirmed', paymentStatus: 'verified', joinedAt: '2023-12-30T00:00:00Z', attendance: 'present' },
+        { id: 'p_past_2', gameId: 'g_past_test', userId: 'h2', user: { id: 'h2', name: 'Sarah Wong' } as any, status: 'confirmed', paymentStatus: 'verified', joinedAt: '2023-12-30T00:00:00Z' }
+    ];
+    const pastHostedParts: Participant[] = [
+        { id: 'p_past_h1', gameId: 'g_past_hosted_test', userId: 'u1', user: MOCK_USER, status: 'confirmed', paymentStatus: 'verified', joinedAt: '2024-01-01T00:00:00Z' },
+        { id: 'p_past_h2', gameId: 'g_past_hosted_test', userId: 'u_dummy', user: { id: 'u_dummy', name: 'Alice Chen', avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Alice' } as any, status: 'confirmed', paymentStatus: 'paid', joinedAt: '2024-01-01T00:00:00Z' }
+    ];
+    localStorage.setItem('playo_participants_g_past_test', JSON.stringify(pastParts));
+    localStorage.setItem('playo_participants_g_past_hosted_test', JSON.stringify(pastHostedParts));
+  }
   
   if (!localStorage.getItem(KEYS.COURT_RELEASES)) {
       const mockReleases: CourtRelease[] = [
@@ -36,7 +97,7 @@ const initStorage = () => {
               date: new Date().toISOString().split('T')[0],
               time: '18:00 - 20:00',
               district: District.WAN_CHAI,
-              courtInfo: 'Victoria Park Tennis Court - Court 3',
+              courtInfo: 'Tennis: Victoria Park Tennis Court - Court 3',
               venue: 'Victoria Park Tennis Court',
               courtDetail: 'Court 3',
               price: 120,
@@ -45,23 +106,6 @@ const initStorage = () => {
               status: 'available',
               createdAt: new Date().toISOString(),
               sport: SportType.TENNIS
-          },
-          {
-              id: 'cr2',
-              hostId: 'h3',
-              host: { id: 'h3', name: 'Mike Chen', email: 'mike@example.com', avatarUrl: 'https://picsum.photos/103/103', rating: 5.0, gamesPlayed: 42, gamesHosted: 15 },
-              date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
-              time: '20:00 - 22:00',
-              district: District.YAU_TSIM_MONG,
-              courtInfo: 'Fa Yuen Street Sports Centre - Main Arena',
-              venue: 'Fa Yuen Street Sports Centre',
-              courtDetail: 'Main Arena',
-              price: 200,
-              paymentMethods: [PaymentMethod.PAYME, PaymentMethod.FPS],
-              remark: 'Cannot make it due to work.',
-              status: 'available',
-              createdAt: new Date().toISOString(),
-              sport: SportType.BASKETBALL
           }
       ];
       localStorage.setItem(KEYS.COURT_RELEASES, JSON.stringify(mockReleases));
@@ -98,14 +142,26 @@ export const saveUser = (updatedUser: User) => {
   }
   localStorage.setItem(KEYS.USERS, JSON.stringify(users));
   
-  // Sync Session User if needed
-  const sessionUser = JSON.parse(localStorage.getItem('playo_user') || 'null');
-  if (sessionUser && sessionUser.id === updatedUser.id) {
-    localStorage.setItem('playo_user', JSON.stringify(updatedUser));
+  const sessionUserJson = localStorage.getItem('playo_user');
+  if (sessionUserJson) {
+    const sessionUser = JSON.parse(sessionUserJson);
+    if (sessionUser.id === updatedUser.id) {
+      localStorage.setItem('playo_user', JSON.stringify(updatedUser));
+    }
   }
 };
 
-// ... Review Operations ...
+export const updateUserPassword = (email: string, newPw: string) => {
+    const passwords = JSON.parse(localStorage.getItem(KEYS.PASSWORDS) || '{}');
+    passwords[email.toLowerCase()] = newPw;
+    localStorage.setItem(KEYS.PASSWORDS, JSON.stringify(passwords));
+};
+
+export const checkPassword = (email: string, pw: string): boolean => {
+    const passwords = JSON.parse(localStorage.getItem(KEYS.PASSWORDS) || '{}');
+    return passwords[email.toLowerCase()] === pw;
+};
+
 export const getReviews = (): Review[] => {
   initStorage();
   return JSON.parse(localStorage.getItem(KEYS.REVIEWS) || '[]');
@@ -122,7 +178,6 @@ export const addReview = (review: Review) => {
   localStorage.setItem(KEYS.REVIEWS, JSON.stringify(reviews));
 };
 
-// ... Notification Operations ...
 export const getNotifications = (userId: string): Notification[] => {
   initStorage();
   const all = JSON.parse(localStorage.getItem(KEYS.NOTIFICATIONS) || '[]') as Notification[];
@@ -157,7 +212,6 @@ export const markNotificationRead = (id: string) => {
   localStorage.setItem(KEYS.NOTIFICATIONS, JSON.stringify(updated));
 };
 
-// ... Messaging Operations ...
 export const getMessages = (currentUserId: string, otherUserId: string): ChatMessage[] => {
   initStorage();
   const allMessages = JSON.parse(localStorage.getItem(KEYS.MESSAGES) || '[]') as ChatMessage[];
@@ -197,19 +251,15 @@ export const getConversations = (currentUserId: string): ChatConversation[] => {
   const allMessages = JSON.parse(localStorage.getItem(KEYS.MESSAGES) || '[]') as ChatMessage[];
   const myMessages = allMessages.filter(m => m.senderId === currentUserId || m.receiverId === currentUserId);
   
-  const conversationMap = new Map<string, ChatMessage>(); // otherUserId -> lastMessage
+  const conversationMap = new Map<string, ChatMessage>(); 
   const unreadMap = new Map<string, number>();
 
   myMessages.forEach(msg => {
     const otherId = msg.senderId === currentUserId ? msg.receiverId : msg.senderId;
-    
-    // Update last message
     const currentLast = conversationMap.get(otherId);
     if (!currentLast || new Date(msg.timestamp) > new Date(currentLast.timestamp)) {
       conversationMap.set(otherId, msg);
     }
-
-    // Count unread
     if (msg.receiverId === currentUserId && !msg.isRead) {
       unreadMap.set(otherId, (unreadMap.get(otherId) || 0) + 1);
     }
@@ -222,7 +272,7 @@ export const getConversations = (currentUserId: string): ChatConversation[] => {
       conversations.push({
         otherUser: user,
         lastMessage: lastMsg,
-        unreadCount: unreadMap.get(otherId) || 0
+        unreadCount: unreadCountMap.get(otherId) || 0
       });
     }
   });
@@ -230,29 +280,16 @@ export const getConversations = (currentUserId: string): ChatConversation[] => {
   return conversations.sort((a, b) => new Date(b.lastMessage.timestamp).getTime() - new Date(a.lastMessage.timestamp).getTime());
 };
 
-// ... Subscription Operations ...
+const unreadCountMap = new Map<string, number>(); // helper for unread counts
+
 export const toggleHostSubscription = (userId: string, hostId: string) => {
   const user = getUserById(userId);
   if (!user) return;
-  
   const subs = user.subscriptions || { hosts: [], districts: [] };
   const currentHosts = subs.hosts || [];
-  
   const isFollowing = currentHosts.includes(hostId);
-  
-  const newHosts = isFollowing 
-    ? currentHosts.filter(id => id !== hostId)
-    : [...currentHosts, hostId];
-    
-  const updatedUser = { 
-      ...user, 
-      subscriptions: { 
-          ...subs, 
-          hosts: newHosts,
-          districts: subs.districts || [] 
-      } 
-  };
-  saveUser(updatedUser);
+  const newHosts = isFollowing ? currentHosts.filter(id => id !== hostId) : [...currentHosts, hostId];
+  saveUser({ ...user, subscriptions: { ...subs, hosts: newHosts } });
 };
 
 export const updateDistrictSubscriptions = (userId: string, districts: District[]) => {
@@ -262,7 +299,6 @@ export const updateDistrictSubscriptions = (userId: string, districts: District[
   saveUser({ ...user, subscriptions: { ...subs, districts } });
 };
 
-// ... Game Operations ...
 export const getGames = (): Game[] => {
   initStorage();
   return JSON.parse(localStorage.getItem(KEYS.GAMES) || '[]');
@@ -277,43 +313,8 @@ export const addGame = (game: Game) => {
   const games = getGames();
   games.push(game);
   localStorage.setItem(KEYS.GAMES, JSON.stringify(games));
-  
   const host = getUserById(game.hostId);
-  if (host) {
-    saveUser({ ...host, gamesHosted: (host.gamesHosted || 0) + 1 });
-  }
-
-  const allUsers = getUsers();
-  allUsers.forEach(u => {
-    if (u.id === game.hostId) return;
-    
-    const subs = u.subscriptions || { hosts: [], districts: [] };
-    const hosts = subs.hosts || [];
-    const districts = subs.districts || [];
-    
-    let notified = false;
-
-    if (hosts.includes(game.hostId)) {
-      createNotification(
-        u.id, 
-        'new_game', 
-        `New Game by ${game.host.name}`, 
-        `${game.host.name} posted a ${game.sport} game in ${game.district}.`, 
-        game.id
-      );
-      notified = true;
-    }
-
-    if (!notified && districts.includes(game.district)) {
-      createNotification(
-        u.id,
-        'new_game',
-        `New Game in ${game.district}`,
-        `A new ${game.sport} game is available in your subscribed area.`,
-        game.id
-      );
-    }
-  });
+  if (host) saveUser({ ...host, gamesHosted: (host.gamesHosted || 0) + 1 });
 };
 
 export const updateGame = (updatedGame: Game) => {
@@ -336,12 +337,12 @@ export const saveGameParticipants = (gameId: string, participants: Participant[]
 };
 
 export const getGameParticipants = (gameId: string): Participant[] => {
+    initStorage();
     const json = localStorage.getItem(`playo_participants_${gameId}`);
     if (json) return JSON.parse(json);
     return [];
 };
 
-// ... Court Release Operations ...
 export const getCourtReleases = (): CourtRelease[] => {
     initStorage();
     return JSON.parse(localStorage.getItem(KEYS.COURT_RELEASES) || '[]');
@@ -356,11 +357,6 @@ export const addCourtRelease = (release: CourtRelease) => {
     const releases = getCourtReleases();
     releases.push(release);
     localStorage.setItem(KEYS.COURT_RELEASES, JSON.stringify(releases));
-    
-    const host = getUserById(release.hostId);
-    if (host) {
-        saveUser({ ...host, gamesHosted: (host.gamesHosted || 0) + 1 });
-    }
 };
 
 export const updateCourtRelease = (updatedRelease: CourtRelease) => {
@@ -372,7 +368,6 @@ export const updateCourtRelease = (updatedRelease: CourtRelease) => {
     }
 };
 
-// ... Complaint & Tournament ...
 export const getComplaints = (): Complaint[] => {
   return JSON.parse(localStorage.getItem(KEYS.COMPLAINTS) || '[]');
 };
@@ -397,4 +392,19 @@ export const addTournament = (tournament: Tournament) => {
   const tournaments = getTournaments();
   tournaments.push(tournament);
   localStorage.setItem(KEYS.TOURNAMENTS, JSON.stringify(tournaments));
+};
+
+export const registerTournament = (userId: string, tournamentId: string) => {
+  const regs = JSON.parse(localStorage.getItem(KEYS.TOURNAMENT_REGS) || '[]');
+  if (!regs.find((r: any) => r.userId === userId && r.tournamentId === tournamentId)) {
+    regs.push({ userId, tournamentId, joinedAt: new Date().toISOString() });
+    localStorage.setItem(KEYS.TOURNAMENT_REGS, JSON.stringify(regs));
+  }
+};
+
+export const getUserTournamentRegistrations = (userId: string): Tournament[] => {
+  const regs = JSON.parse(localStorage.getItem(KEYS.TOURNAMENT_REGS) || '[]');
+  const myRegIds = regs.filter((r: any) => r.userId === userId).map((r: any) => r.tournamentId);
+  const allTournaments = getTournaments();
+  return allTournaments.filter(t => myRegIds.includes(t.id));
 };

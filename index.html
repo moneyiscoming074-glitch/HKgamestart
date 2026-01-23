@@ -28,8 +28,49 @@
     <style>
       .no-scrollbar::-webkit-scrollbar { display: none; }
       .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-      .dark-date-picker::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; opacity: 0.8; }
-      .dark-date-picker::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+      
+      /* 強制顯示原生月曆圖示並確保其填滿點擊區域 */
+      input[type="date"] {
+        position: relative;
+        min-height: 48px;
+        appearance: none;
+        -webkit-appearance: none;
+      }
+
+      /* 確保在所有平台上顯示原生圖標 */
+      input[type="date"]::-webkit-calendar-picker-indicator {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0; 
+        cursor: pointer;
+        z-index: 5;
+      }
+
+      .date-input-wrapper {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      
+      .date-input-wrapper::after {
+        content: '📅';
+        position: absolute;
+        right: 12px;
+        pointer-events: none;
+        font-size: 18px;
+        z-index: 1;
+      }
+
+      /* 防止輸入框在點擊時不反應 */
+      input[type="date"]:focus {
+        outline: none;
+        border-color: #00D09C;
+      }
     </style>
     <script type="importmap">
 {
@@ -40,8 +81,8 @@
     "react/jsx-runtime": "https://esm.sh/react@18.2.0/jsx-runtime",
     "lucide-react": "https://esm.sh/lucide-react@0.263.1",
     "react-router-dom": "https://esm.sh/react-router-dom@6.22.3?external=react,react-dom",
-    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
-    "react/": "https://esm.sh/react@^19.2.3/"
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/"
   }
 }
 </script>

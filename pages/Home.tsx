@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useState, useEffect, useMemo } from 'react';
 import { Bell, MapPin, ChevronDown, Filter, ChevronLeft, ChevronRight, Info, Plus, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { HK_DISTRICTS_ZH, SPORT_ICONS, BADMINTON_LEVELS, GENERAL_LEVELS, TENNIS_LEVELS, SPORT_MODES } from '../constants';
+import { HK_DISTRICTS_ZH, SPORT_ICONS, BADMINTON_LEVELS, GENERAL_LEVELS, TENNIS_LEVELS, VOLLEYBALL_LEVELS, PICKLEBALL_LEVELS, SPORT_MODES } from '../constants';
 import { GameCard } from '../components/GameCard';
 import { useLanguage } from '../contexts/LanguageContext';
 import { LocationFilterModal } from '../components/LocationFilterModal';
@@ -13,11 +13,11 @@ import { Logo } from '../components/Logo';
 import { getGames, getNotifications } from '../services/storage';
 import { useAuth } from '../contexts/AuthContext';
 
-// Define logo colors for each sport
 const SPORT_LOGOS: Record<string, { icon: string, bgColor: string, textColor: string }> = {
   [SportType.BADMINTON]: { icon: '🏸', bgColor: 'bg-green-50', textColor: 'text-green-600' },
   [SportType.SOCCER]: { icon: '⚽', bgColor: 'bg-emerald-50', textColor: 'text-emerald-600' },
   [SportType.BASKETBALL]: { icon: '🏀', bgColor: 'bg-orange-50', textColor: 'text-orange-600' },
+  [SportType.VOLLEYBALL]: { icon: '🏐', bgColor: 'bg-indigo-50', textColor: 'text-indigo-600' },
   [SportType.TABLE_TENNIS]: { icon: '🏓', bgColor: 'bg-red-50', textColor: 'text-red-600' },
   [SportType.TENNIS]: { icon: '🎾', bgColor: 'bg-lime-50', textColor: 'text-lime-600' },
   [SportType.PICKLEBALL]: { icon: '🎾', bgColor: 'bg-blue-50', textColor: 'text-blue-600' },
@@ -27,6 +27,7 @@ const SPORT_LOGOS: Record<string, { icon: string, bgColor: string, textColor: st
 const DISCOVERY_SPORTS = [
   { type: SportType.BADMINTON, label_zh: '羽毛球' },
   { type: SportType.SOCCER, label_zh: '足球' },
+  { type: SportType.VOLLEYBALL, label_zh: '排球' },
   { type: SportType.BASKETBALL, label_zh: '籃球' },
   { type: SportType.TABLE_TENNIS, label_zh: '乒乓球' },
   { type: SportType.TENNIS, label_zh: '網球' },
@@ -43,7 +44,6 @@ export const Home: React.FC = () => {
   const [games, setGames] = useState<Game[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // Flow State
   const [selectedSportType, setSelectedSportType] = useState<SportType | null>(null);
 
   useEffect(() => {
@@ -84,6 +84,8 @@ export const Home: React.FC = () => {
   const availableLevels = useMemo(() => {
     if (selectedSportType === SportType.BADMINTON) return BADMINTON_LEVELS;
     if (selectedSportType === SportType.TENNIS) return TENNIS_LEVELS;
+    if (selectedSportType === SportType.VOLLEYBALL) return VOLLEYBALL_LEVELS;
+    if (selectedSportType === SportType.PICKLEBALL) return PICKLEBALL_LEVELS;
     if (selectedSportType && selectedSportType !== SportType.OTHER) return GENERAL_LEVELS;
     return [];
   }, [selectedSportType]);
@@ -274,7 +276,6 @@ export const Home: React.FC = () => {
       </header>
 
       {!selectedSportType ? (
-        /* Discovery View: Sport Selection Grid (ICON-LOGO STYLE) */
         <div className="px-4 py-8 animate-in fade-in slide-in-from-bottom-5 duration-500">
           <div className="mb-8 text-center">
             <h2 className="text-2xl font-black text-gray-800 mb-2">你想打咩波？</h2>
@@ -301,7 +302,6 @@ export const Home: React.FC = () => {
           </div>
         </div>
       ) : (
-        /* Calendar & List View */
         <div className="animate-in fade-in duration-300">
           <div className="bg-white px-4 py-2 border-b flex items-center justify-between">
             <button 
@@ -315,7 +315,7 @@ export const Home: React.FC = () => {
                <span className="text-lg">{SPORT_ICONS[selectedSportType]}</span>
                <span className="text-xs font-bold text-primary">{selectedSportType}</span>
             </div>
-            <div className="w-10" /> {/* Spacer */}
+            <div className="w-10" />
           </div>
 
           <div className="bg-white pt-2 pb-4 border-b border-gray-100 sticky top-[60px] z-30 shadow-sm rounded-b-3xl">
@@ -332,8 +332,6 @@ export const Home: React.FC = () => {
             </div>
             <div className="px-4">
                 {renderCalendarGrid()}
-                
-                {/* DATE HINT UI: Appears after selecting start date */}
                 <div className="mt-4 flex flex-col items-center">
                   <div className="text-center text-[10px] font-bold text-gray-400 bg-gray-50 px-3 py-1 rounded-full border border-gray-100">
                       {dateRange.end 
@@ -356,7 +354,7 @@ export const Home: React.FC = () => {
                  <div className="relative flex-1">
                      <button
                        onClick={() => setShowLocationModal(true)}
-                       className={`w-full text-left bg-white border py-2 pl-3 pr-8 rounded-xl text-sm font-bold shadow-sm flex items-center overflow-hidden ${
+                       className={`w-full text-left bg-white border py-2.5 pl-3 pr-8 rounded-xl text-sm font-bold shadow-sm flex items-center overflow-hidden ${
                          selectedDistricts.length > 0 
                          ? 'border-primary text-primary ring-1 ring-primary/20' 
                          : 'border-gray-200 text-gray-700'
@@ -375,7 +373,7 @@ export const Home: React.FC = () => {
                      <select 
                        value={selectedLevel}
                        onChange={(e) => setSelectedLevel(e.target.value)}
-                       className={`w-full appearance-none border text-gray-700 py-2 pl-3 pr-8 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-sm bg-white border-gray-200`}
+                       className={`w-full appearance-none border text-gray-700 py-2.5 pl-3 pr-8 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-sm bg-white border-gray-200`}
                      >
                          <option value="All">{t('filter_level')}: {t('filter_all')}</option>
                          {availableLevels.map(lvl => (
@@ -391,7 +389,7 @@ export const Home: React.FC = () => {
                   <select 
                     value={selectedMode}
                     onChange={(e) => setSelectedLevelMode(e.target.value)}
-                    className={`w-full appearance-none border text-gray-700 py-2 pl-3 pr-8 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-sm bg-white border-gray-200`}
+                    className={`w-full appearance-none border text-gray-700 py-2.5 pl-3 pr-8 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-sm bg-white border-gray-200`}
                   >
                       <option value="All">{t('filter_mode')}: {t('filter_all')}</option>
                       {availableModes.map(m => (

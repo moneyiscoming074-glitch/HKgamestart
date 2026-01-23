@@ -2,6 +2,7 @@
   "name": "NEW-香港開波! Hong Kong Game Start!",
   "description": "A Hong Kong-based sports meetup app. Organize badminton, tennis, soccer, and basketball games easily. Supports PayMe/FPS.",
   "requestFramePermissions": [
-    "geolocation"
+    "geolocation",
+    "camera"
   ]
 }

@@ -4,6 +4,7 @@ export enum SportType {
   TENNIS = 'Tennis',
   BASKETBALL = 'Basketball',
   SOCCER = 'Soccer',
+  VOLLEYBALL = 'Volleyball',
   TABLE_TENNIS = 'Table Tennis',
   PICKLEBALL = 'Pickleball',
   OTHER = 'Other'
@@ -27,7 +28,7 @@ export enum District {
   YAU_TSIM_MONG = 'Yau Tsim Mong',
   SHAM_SHUI_PO = 'Sham Shui Po',
   KOWLOON_CITY = 'Kowloon City',
-  WONG_TAI_SIN = 'Wong Tai Sin',
+  WONG_TAI_SIN = 'Wong Tai Sing',
   KWUN_TONG = 'Kwun Tong',
   
   // NT
@@ -187,6 +188,7 @@ export interface Tournament {
   district: District;
   location: string;
   level: string;
+  mode?: string; // Added mode
   fee: number;
   maxTeams: number;
   currentTeams: number;
@@ -208,6 +210,7 @@ export interface Participant {
   joinedAt: string;
   attendance?: 'present' | 'late' | 'no_show';
   isRated?: boolean;
+  isPaid?: boolean; // New field to track Stripe payment
 }
 
 export type Language = 'en' | 'zh';

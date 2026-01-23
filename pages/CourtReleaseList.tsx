@@ -10,18 +10,6 @@ import { CourtRelease, SportType } from '../types';
 import { HK_DISTRICTS_ZH, SPORT_ICONS } from '../constants';
 import { LocationFilterModal } from '../components/LocationFilterModal';
 
-// Sport Filter Options
-const SPORT_FILTER_OPTIONS = [
-  { type: 'All', label: '全部' },
-  { type: SportType.BADMINTON, label: '羽毛球' },
-  { type: SportType.TENNIS, label: '網球' },
-  { type: SportType.BASKETBALL, label: '籃球' },
-  { type: SportType.SOCCER, label: '足球' },
-  { type: SportType.TABLE_TENNIS, label: '乒乓球' },
-  { type: SportType.PICKLEBALL, label: '匹克球' },
-  { type: SportType.OTHER, label: '其他' }
-];
-
 export const CourtReleaseList: React.FC = () => {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
@@ -29,7 +17,6 @@ export const CourtReleaseList: React.FC = () => {
   const [viewDate, setViewDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
   
-  // Filter States
   const [selectedSport, setSelectedSport] = useState<string>('All');
   const [selectedDistricts, setSelectedDistricts] = useState<string[]>([]);
   const [showLocationModal, setShowLocationModal] = useState(false);
@@ -144,7 +131,6 @@ export const CourtReleaseList: React.FC = () => {
           onApply={setSelectedDistricts}
       />
 
-      {/* Header */}
       <header className="bg-white sticky top-0 z-40 px-4 py-3 shadow-sm flex justify-between items-center">
          <div className="flex items-center gap-3">
             <Logo className="w-12 h-12" />
@@ -165,7 +151,6 @@ export const CourtReleaseList: React.FC = () => {
          </div>
       </header>
 
-      {/* Calendar */}
       <div className="bg-white pt-2 pb-4 border-b border-gray-100 sticky top-[60px] z-30 shadow-sm rounded-b-3xl">
         <div className="px-6 mb-4 flex justify-between items-center">
              <button onClick={handlePrevMonth} className="p-1 hover:bg-gray-100 rounded-full">
@@ -183,46 +168,40 @@ export const CourtReleaseList: React.FC = () => {
         </div>
       </div>
 
-      {/* NEW: Filter Bar */}
-      <div className="px-4 py-4 space-y-4">
-          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-              {SPORT_FILTER_OPTIONS.map(opt => (
-                  <button
-                    key={opt.type}
-                    onClick={() => setSelectedSport(opt.type)}
-                    className={`px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
-                        selectedSport === opt.type 
-                        ? 'bg-secondary text-white border-secondary shadow-md' 
-                        : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'
-                    }`}
+      <div className="px-4 py-4 space-y-3">
+          <div className="flex gap-2">
+              {/* Sport Dropdown Filter (Tournament style) */}
+              <div className="relative flex-[1.5]">
+                  <select 
+                      value={selectedSport}
+                      onChange={(e) => setSelectedSport(e.target.value)}
+                      className="w-full appearance-none bg-white border border-gray-200 py-2.5 pl-4 pr-10 rounded-2xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-secondary/20 shadow-sm text-gray-700"
                   >
-                      {opt.type !== 'All' && <span className="mr-1">{SPORT_ICONS[opt.type as SportType]}</span>}
-                      {opt.label}
-                  </button>
-              ))}
-          </div>
-
-          <button
-              onClick={() => setShowLocationModal(true)}
-              className={`w-full text-left bg-white border py-2.5 px-4 rounded-xl text-sm font-bold shadow-sm flex items-center justify-between group transition-all ${
-                  selectedDistricts.length > 0 
-                  ? 'border-secondary text-secondary ring-1 ring-secondary/10' 
-                  : 'border-gray-200 text-gray-700'
-              }`}
-          >
-              <div className="flex items-center gap-2">
-                  <MapPin size={18} className={selectedDistricts.length > 0 ? 'text-secondary' : 'text-gray-400'} />
-                  <span>
-                    {selectedDistricts.length === 0 
-                      ? t('filter_location') + ': ' + t('filter_all')
-                      : `${selectedDistricts.length} ${t('filter_location')} 已選`}
-                  </span>
+                      <option value="All">{t('filter_sport')}: {t('filter_all')}</option>
+                      {Object.values(SportType).map(s => (
+                          <option key={s} value={s}>{s} {SPORT_ICONS[s]}</option>
+                      ))}
+                  </select>
+                  <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
               </div>
-              <ChevronDown size={18} className="text-gray-400 group-hover:text-secondary transition-colors" />
-          </button>
+
+              {/* Location Button Filter (Tournament style) */}
+              <button
+                  onClick={() => setShowLocationModal(true)}
+                  className={`flex-1 bg-white border py-2.5 px-4 rounded-2xl text-sm font-bold shadow-sm flex items-center justify-between transition-all ${
+                      selectedDistricts.length > 0 
+                      ? 'border-secondary text-secondary ring-1 ring-secondary/10' 
+                      : 'border-gray-200 text-gray-700'
+                  }`}
+              >
+                  <span className="truncate">
+                      {selectedDistricts.length === 0 ? t('filter_location') : `${selectedDistricts.length}區`}
+                  </span>
+                  <MapPin size={16} className={selectedDistricts.length > 0 ? 'text-secondary' : 'text-gray-400'} />
+              </button>
+          </div>
       </div>
 
-      {/* List */}
       <div className="px-4 py-2 space-y-3">
           <div className="flex justify-between items-center mb-3">
               <h3 className="font-bold text-gray-800 flex items-center gap-2">
@@ -264,7 +243,7 @@ export const CourtReleaseList: React.FC = () => {
               ))
           ) : (
               <div className="text-center py-20 bg-white rounded-3xl border border-dashed border-gray-300">
-                  <Search size={48} className="mx-auto text-gray-200 mb-4" />
+                  <Search size={48} className="mx-auto text-gray-100 mb-4" />
                   <p className="text-gray-400 text-sm font-bold">沒有符合條件的場地</p>
                   <button 
                     onClick={() => {

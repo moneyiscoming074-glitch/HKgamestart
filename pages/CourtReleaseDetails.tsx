@@ -66,7 +66,7 @@ export const CourtReleaseDetails: React.FC = () => {
   const isHost = user?.id === release.hostId;
 
   return (
-    <div className="bg-white min-h-screen pb-32 relative">
+    <div className="max-w-md mx-auto min-h-screen bg-white shadow-2xl border-x border-gray-200 relative font-sans overflow-x-hidden">
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
 
       {/* Header */}
