@@ -25,7 +25,7 @@ export const CreateCourtRelease: React.FC = () => {
       district: District.YAU_TSIM_MONG,
       venue: '',
       courtDetail: '',
-      price: '',
+      price: '100',
       paymentMethods: [PaymentMethod.PAYME, PaymentMethod.FPS] as PaymentMethod[],
       remark: ''
   });
@@ -69,24 +69,23 @@ export const CreateCourtRelease: React.FC = () => {
 
   const handleSubmit = () => {
       if (!user) {
-          alert("請先登入");
+          alert(language === 'zh' ? "請先登入" : "Please login first");
           return;
       }
       const newErrors: Record<string, boolean> = {};
       if (!formData.date) newErrors.date = true;
       if (!formData.time) newErrors.time = true;
-      if (!formData.venue) newErrors.venue = true;
-      if (!formData.price) newErrors.price = true;
+      if (!formData.venue.trim()) newErrors.venue = true;
+      if (formData.price === '' || Number(formData.price) < 0) newErrors.price = true;
       if (formData.sport === SportType.OTHER && !formData.customSport?.trim()) newErrors.customSport = true;
       
       if (Object.keys(newErrors).length > 0) {
           setErrors(newErrors);
-          alert(t('error_required'));
           return;
       }
 
       setIsSubmitting(true);
-      const courtInfo = `${formData.venue} - ${formData.courtDetail || '場地'}`;
+      const courtInfo = `${formData.venue} - ${formData.courtDetail || (language === 'zh' ? '場地' : 'Court')}`;
       const finalSportTitle = formData.sport === SportType.OTHER ? formData.customSport : formData.sport;
       
       const newRelease: CourtRelease = {
@@ -107,16 +106,22 @@ export const CreateCourtRelease: React.FC = () => {
           createdAt: new Date().toISOString()
       };
       
-      addCourtRelease(newRelease);
-      
-      setTimeout(() => {
-          setIsSubmitting(false);
-          setShowSuccessModal(true);
-          // Redirect after showing the success modal for 1.5 seconds
+      try {
+          addCourtRelease(newRelease);
+          
           setTimeout(() => {
-              navigate('/court-release');
-          }, 1500);
-      }, 500);
+              setIsSubmitting(false);
+              setShowSuccessModal(true);
+              // Redirect after showing the success modal for 1.5 seconds
+              setTimeout(() => {
+                  navigate('/court-release');
+              }, 1500);
+          }, 500);
+      } catch (err) {
+          console.error(err);
+          setIsSubmitting(false);
+          alert("Error publishing court release. Please try again.");
+      }
   };
 
   const inputStyle = "w-full p-3 rounded-xl border border-gray-200 bg-white text-gray-800 placeholder-gray-500 outline-none focus:ring-2 focus:ring-primary/20 transition-all";
@@ -186,14 +191,20 @@ export const CreateCourtRelease: React.FC = () => {
                       min={today} 
                       value={formData.date} 
                       onChange={(e) => handleChange('date', e.target.value)} 
-                      className={inputStyle + " cursor-pointer"} 
+                      className={`${inputStyle} cursor-pointer ${errors.date ? 'border-red-500' : ''}`} 
                     />
                 </section>
                 <section>
                     <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">
                         <Clock size={16} className="text-secondary"/> 時間
                     </label>
-                    <input type="text" placeholder="例如：18:00 - 20:00" value={formData.time} onChange={(e) => handleChange('time', e.target.value)} className={inputStyle} />
+                    <input 
+                      type="text" 
+                      placeholder="例如：18:00 - 20:00" 
+                      value={formData.time} 
+                      onChange={(e) => handleChange('time', e.target.value)} 
+                      className={`${inputStyle} ${errors.time ? 'border-red-500' : ''}`} 
+                    />
                 </section>
             </div>
             
@@ -212,7 +223,7 @@ export const CreateCourtRelease: React.FC = () => {
                       placeholder="選擇或輸入場地名稱" 
                       value={formData.venue} 
                       onChange={(e) => handleChange('venue', e.target.value)} 
-                      className={inputStyle} 
+                      className={`${inputStyle} ${errors.venue ? 'border-red-500' : ''}`} 
                     />
                     <datalist id="court-venue-presets">
                       {venuePresets.map(v => <option key={v} value={v} />)}
@@ -227,7 +238,13 @@ export const CreateCourtRelease: React.FC = () => {
 
             <section>
                 <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2"><DollarSign size={16} className="text-secondary"/> 轉讓費用 ($HKD)</label>
-                <input type="number" value={formData.price} onChange={(e) => handleChange('price', e.target.value)} placeholder="100" className={inputStyle + " font-bold text-lg"} />
+                <input 
+                    type="number" 
+                    value={formData.price} 
+                    onChange={(e) => handleChange('price', e.target.value)} 
+                    placeholder="100" 
+                    className={`${inputStyle} font-bold text-lg ${errors.price ? 'border-red-500' : ''}`} 
+                />
             </section>
 
             <section>
@@ -247,7 +264,7 @@ export const CreateCourtRelease: React.FC = () => {
                 <textarea value={formData.remark} onChange={(e) => handleChange('remark', e.target.value)} placeholder="如有特別要求請註明..." className={inputStyle + " min-h-[100px] resize-none mb-10"} />
             </section>
 
-            <button type="button" onClick={handleSubmit} disabled={isSubmitting} className="w-full py-4 bg-secondary text-white font-black rounded-2xl shadow-xl hover:bg-gray-800 active:scale-95 disabled:opacity-70 transition-all mb-10">
+            <button type="button" onClick={(e) => { e.preventDefault(); handleSubmit(); }} disabled={isSubmitting} className="w-full py-4 bg-secondary text-white font-black rounded-2xl shadow-xl hover:bg-gray-800 active:scale-95 disabled:opacity-70 transition-all mb-10">
                 {isSubmitting ? t('loading') : '發布場地'}
             </button>
         </div>

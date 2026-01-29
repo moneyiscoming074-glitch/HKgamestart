@@ -2,10 +2,10 @@
 import * as React from 'react';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ChevronLeft, MapPin, Calendar, Clock, DollarSign, MessageCircle, Share2, Info, CheckCircle, XCircle } from 'lucide-react';
+import { ChevronLeft, MapPin, Calendar, Clock, DollarSign, MessageCircle, Share2, Info, CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
-import { getCourtReleaseById, updateCourtRelease } from '../services/storage';
+import { getCourtReleaseById, updateCourtRelease, deleteCourtRelease } from '../services/storage';
 import { CourtRelease, SportType } from '../types';
 import { HK_DISTRICTS_ZH, SPORT_ICONS } from '../constants';
 import { AuthModal } from '../components/AuthModal';
@@ -13,7 +13,7 @@ import { AuthModal } from '../components/AuthModal';
 export const CourtReleaseDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { user } = useAuth();
   
   const [release, setRelease] = useState<CourtRelease | undefined>(undefined);
@@ -21,6 +21,10 @@ export const CourtReleaseDetails: React.FC = () => {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  
+  // Custom Success Modals
+  const [showCancelActivitySuccess, setShowCancelActivitySuccess] = useState(false);
+  const [showCancelJoinSuccess, setShowCancelJoinSuccess] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -49,6 +53,29 @@ export const CourtReleaseDetails: React.FC = () => {
       }
   };
 
+  const handleCancelActivity = () => {
+    if (window.confirm(language === 'zh' ? "確定取消活動？如有玩家報名，已收取款項需退回，平台手續將在場主扣除。" : "Confirm cancel activity? Any collected funds will be refunded, and platform fees will be deducted from host.")) {
+        deleteCourtRelease(release.id);
+        setShowCancelActivitySuccess(true);
+        setTimeout(() => {
+            navigate('/court-release');
+        }, 1500);
+    }
+  };
+
+  const handleCancelRegistration = () => {
+    if (window.confirm(language === 'zh' ? "確定取消報名？如已付款，已收付款項需退回，而平台手續則在扣除用家。" : "Confirm cancel registration? If paid, funds will be refunded, and platform fees will be deducted from you.")) {
+        // Reset status to available
+        const updated = { ...release, status: 'available' as const };
+        updateCourtRelease(updated);
+        setRelease(updated);
+        setShowCancelJoinSuccess(true);
+        setTimeout(() => {
+            setShowCancelJoinSuccess(false);
+        }, 1500);
+    }
+  };
+
   const processPayment = () => {
       setIsProcessing(true);
       setTimeout(() => {
@@ -58,7 +85,6 @@ export const CourtReleaseDetails: React.FC = () => {
               setRelease(updated);
               setIsProcessing(false);
               setShowPaymentModal(false);
-              alert("Booking Confirmed! Please contact host to send payment proof.");
           }
       }, 1500);
   };
@@ -68,6 +94,34 @@ export const CourtReleaseDetails: React.FC = () => {
   return (
     <div className="max-w-md mx-auto min-h-screen bg-white shadow-2xl border-x border-gray-200 relative font-sans overflow-x-hidden">
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
+      
+      {/* Cancellation Success Popups (Host) */}
+      {showCancelActivitySuccess && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in">
+              <div className="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center animate-in zoom-in-95 max-w-xs w-full">
+                  <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4 text-red-600 border-4 border-red-50">
+                      <CheckCircle size={36} strokeWidth={3} />
+                  </div>
+                  <h3 className="text-xl font-black text-gray-800 text-center">
+                    {language === 'zh' ? '場地已取消' : 'Venue Cancelled'}
+                  </h3>
+              </div>
+          </div>
+      )}
+
+      {/* Cancellation Success Popups (Participant) */}
+      {showCancelJoinSuccess && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in">
+              <div className="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center animate-in zoom-in-95 max-w-xs w-full">
+                  <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mb-4 text-orange-600 border-4 border-orange-50">
+                      <CheckCircle size={36} strokeWidth={3} />
+                  </div>
+                  <h3 className="text-xl font-black text-gray-800 text-center">
+                    {language === 'zh' ? '已取消報名' : 'Registration Cancelled'}
+                  </h3>
+              </div>
+          </div>
+      )}
 
       {/* Header */}
       <div className="sticky top-0 bg-white/80 backdrop-blur-md z-20 p-4 flex justify-between items-center border-b border-gray-100">
@@ -125,6 +179,30 @@ export const CourtReleaseDetails: React.FC = () => {
             </div>
         </div>
 
+        {isHost && (
+            <div className="mb-6">
+                <button 
+                    type="button"
+                    onClick={(e) => { e.preventDefault(); handleCancelActivity(); }}
+                    className="w-full py-3 bg-red-50 text-red-600 rounded-xl font-bold text-sm flex items-center justify-center gap-2 border border-red-100 active:scale-95 transition-transform"
+                >
+                    <AlertTriangle size={16} /> {t('detail_cancel_host')}
+                </button>
+            </div>
+        )}
+
+        {!isHost && release.status === 'sold' && (
+            <div className="mb-6">
+                 <button 
+                    type="button"
+                    onClick={(e) => { e.preventDefault(); handleCancelRegistration(); }}
+                    className="w-full py-3 bg-red-50 text-red-500 rounded-xl font-bold text-sm flex items-center justify-center gap-2 border border-red-100 active:scale-95 transition-transform"
+                >
+                    <XCircle size={16} /> {t('detail_cancel_participant')}
+                </button>
+            </div>
+        )}
+
         {release.remark && (
             <div className="mb-24">
                  <h3 className="font-bold text-gray-900 mb-2 flex items-center gap-2">
@@ -145,7 +223,7 @@ export const CourtReleaseDetails: React.FC = () => {
             className="flex-1 py-3.5 rounded-xl font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-transform active:scale-95 flex items-center justify-center gap-2"
           >
             <MessageCircle size={20} />
-            Contact
+            {t('detail_chat')}
           </button>
           {!isHost && (
               <button

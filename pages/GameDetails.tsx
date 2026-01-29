@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ChevronLeft, MapPin, Calendar, DollarSign, Share2, CheckCircle, ShieldCheck, XCircle, Star, MessageCircle, X, CreditCard, Loader2, Users } from 'lucide-react';
+import { ChevronLeft, MapPin, Calendar, DollarSign, Share2, CheckCircle, ShieldCheck, XCircle, Star, MessageCircle, X, CreditCard, Loader2, Users, AlertTriangle } from 'lucide-react';
 import { SPORT_ICONS, HK_DISTRICTS_ZH } from '../constants';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -10,7 +10,7 @@ import { AuthModal } from '../components/AuthModal';
 import { ReviewModal } from '../components/ReviewModal';
 import { UserStatsModal } from '../components/UserStatsModal';
 import { PaymentMethod, Participant, User, Game } from '../types';
-import { getGameById, getGameParticipants, saveGameParticipants } from '../services/storage';
+import { getGameById, getGameParticipants, saveGameParticipants, deleteGame, removeParticipant } from '../services/storage';
 
 export const GameDetails: React.FC = () => {
   const { id } = useParams();
@@ -25,6 +25,10 @@ export const GameDetails: React.FC = () => {
   const [showConfirmJoinModal, setShowConfirmJoinModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   
+  // Custom Success Modals
+  const [showCancelActivitySuccess, setShowCancelActivitySuccess] = useState(false);
+  const [showCancelJoinSuccess, setShowCancelJoinSuccess] = useState(false);
+
   // Stripe Payment State
   const [isPaying, setIsPaying] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
@@ -54,6 +58,7 @@ export const GameDetails: React.FC = () => {
   const isHost = user?.id === game.hostId;
   const myParticipantRecord = user ? participants.find(p => p.userId === user.id) : null;
   const hasJoined = !!myParticipantRecord;
+  const isPaid = myParticipantRecord?.isPaid || myParticipantRecord?.paymentStatus === 'verified';
   const spotsLeft = game.maxPlayers - participants.length;
   const isFull = spotsLeft <= 0;
 
@@ -104,8 +109,34 @@ export const GameDetails: React.FC = () => {
       setTimeout(() => setPaymentSuccess(false), 3000);
   };
 
+  const handleCancelActivity = () => {
+      if (window.confirm(language === 'zh' ? "確定取消活動？如有玩家報名，已收取款項需退回，平台手續將在場主扣除。" : "Confirm cancel activity? Any collected funds will be refunded, and platform fees will be deducted from host.")) {
+          deleteGame(game.id);
+          setShowCancelActivitySuccess(true);
+          setTimeout(() => {
+              navigate('/');
+          }, 1500);
+      }
+  };
+
+  const handleCancelRegistration = () => {
+      if (!user) return;
+      if (window.confirm(language === 'zh' ? "確定取消報名？如已付款，已收付款項需退回，而平台手續則在扣除用家。" : "Confirm cancel registration? If paid, funds will be refunded, and platform fees will be deducted from you.")) {
+          removeParticipant(game.id, user.id);
+          setShowCancelJoinSuccess(true);
+          setTimeout(() => {
+              setShowCancelJoinSuccess(false);
+              window.location.reload();
+          }, 1500);
+      }
+  };
+
   const openUserStats = (u: User) => {
-      setStatsModalState({ isOpen: true, targetUser: u });
+      if (isHost || isPaid || u.id === user?.id) {
+          setStatsModalState({ isOpen: true, targetUser: u });
+      } else {
+          alert("只有已付款的參加者可以看到其他參加者的資料。");
+      }
   };
 
   const openRateModal = (targetId: string, name: string, role: 'host_rating_participant'|'participant_rating_host') => {
@@ -132,6 +163,34 @@ export const GameDetails: React.FC = () => {
     <div className="max-w-md mx-auto min-h-screen bg-white shadow-2xl border-x border-gray-200 relative font-sans overflow-x-hidden">
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
       
+      {/* Cancellation Success Popups (Host) */}
+      {showCancelActivitySuccess && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in">
+              <div className="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center animate-in zoom-in-95 max-w-xs w-full">
+                  <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4 text-red-600 border-4 border-red-50">
+                      <CheckCircle size={36} strokeWidth={3} />
+                  </div>
+                  <h3 className="text-xl font-black text-gray-800 text-center">
+                    {language === 'zh' ? '場地已取消' : 'Venue Cancelled'}
+                  </h3>
+              </div>
+          </div>
+      )}
+
+      {/* Cancellation Success Popups (Participant) */}
+      {showCancelJoinSuccess && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in">
+              <div className="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center animate-in zoom-in-95 max-w-xs w-full">
+                  <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mb-4 text-orange-600 border-4 border-orange-50">
+                      <CheckCircle size={36} strokeWidth={3} />
+                  </div>
+                  <h3 className="text-xl font-black text-gray-800 text-center">
+                    {language === 'zh' ? '已取消報名' : 'Registration Cancelled'}
+                  </h3>
+              </div>
+          </div>
+      )}
+
       {user && (
           <ReviewModal 
             isOpen={reviewModalState.isOpen}
@@ -203,7 +262,7 @@ export const GameDetails: React.FC = () => {
             </p>
         </div>
 
-        {/* --- PARTICIPANTS LIST (NAMES ONLY) --- */}
+        {/* --- PARTICIPANTS LIST --- */}
         <div className="mb-6">
             <h3 className="font-bold text-gray-900 mb-2 flex items-center gap-2">
                 <Users size={18} className="text-primary"/> {language === 'zh' ? '參加者名單' : 'Participants'}
@@ -211,15 +270,35 @@ export const GameDetails: React.FC = () => {
             <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 flex flex-wrap gap-2">
                 {participants.length > 0 ? (
                     participants.map(p => (
-                        <span key={p.id} className="px-3 py-1.5 bg-white border border-gray-100 rounded-full text-xs font-bold text-gray-700 shadow-sm">
+                        <button 
+                            key={p.id} 
+                            onClick={() => openUserStats(p.user)}
+                            className="px-3 py-1.5 bg-white border border-gray-100 rounded-full text-xs font-bold text-gray-700 shadow-sm active:scale-95 transition-transform"
+                        >
                             {p.user.name}
-                        </span>
+                        </button>
                     ))
                 ) : (
                     <span className="text-xs text-gray-400 italic">No participants yet.</span>
                 )}
             </div>
+            {(isHost || isPaid) && (
+                <p className="text-[10px] text-gray-400 mt-2 italic">* 點擊名字查看玩家大數據</p>
+            )}
         </div>
+
+        {/* --- HOST VIEW: Cancel Activity --- */}
+        {isHost && (
+            <div className="mb-6">
+                <button 
+                    type="button"
+                    onClick={(e) => { e.preventDefault(); handleCancelActivity(); }}
+                    className="w-full py-3 bg-red-50 text-red-600 rounded-xl font-bold text-sm flex items-center justify-center gap-2 border border-red-100 active:scale-95 transition-transform"
+                >
+                    <AlertTriangle size={16} /> {t('detail_cancel_host')}
+                </button>
+            </div>
+        )}
 
         {/* --- USER VIEW: My Status --- */}
         {!isHost && hasJoined && myParticipantRecord && (
@@ -229,12 +308,21 @@ export const GameDetails: React.FC = () => {
                     {renderStatusBadge(myParticipantRecord)}
                 </div>
 
-                <button 
-                    onClick={() => handleChat(game.hostId)}
-                    className="w-full mb-4 py-2 bg-blue-50 text-blue-600 rounded-lg font-bold text-sm hover:bg-blue-100 flex items-center justify-center gap-2"
-                >
-                    <MessageCircle size={16} /> {t('detail_chat_host')}
-                </button>
+                <div className="grid grid-cols-2 gap-2 mb-4">
+                    <button 
+                        onClick={() => handleChat(game.hostId)}
+                        className="py-2 bg-blue-50 text-blue-600 rounded-lg font-bold text-sm hover:bg-blue-100 flex items-center justify-center gap-2"
+                    >
+                        <MessageCircle size={16} /> {t('detail_chat')}
+                    </button>
+                    <button 
+                        type="button"
+                        onClick={(e) => { e.preventDefault(); handleCancelRegistration(); }}
+                        className="py-2 bg-red-50 text-red-500 rounded-lg font-bold text-sm hover:bg-red-100 flex items-center justify-center gap-2 active:scale-95 transition-transform"
+                    >
+                        <XCircle size={16} /> {t('detail_cancel_participant')}
+                    </button>
+                </div>
 
                 {!myParticipantRecord.isPaid ? (
                     <div className="space-y-4">

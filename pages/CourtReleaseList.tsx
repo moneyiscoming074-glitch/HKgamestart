@@ -10,6 +10,14 @@ import { CourtRelease, SportType } from '../types';
 import { HK_DISTRICTS_ZH, SPORT_ICONS } from '../constants';
 import { LocationFilterModal } from '../components/LocationFilterModal';
 
+const TIME_RANGES = [
+  { id: 'all', label: '全部', range: [0, 24] },
+  { id: 'morning', label: '早上 (06:01-12:00)', range: [6.01, 12] },
+  { id: 'afternoon', label: '中午 (12:01-18:00)', range: [12.01, 18] },
+  { id: 'evening', label: '晚上 (18:01-23:00)', range: [18.01, 23] },
+  { id: 'midnight', label: '子夜場 (23:01-06:00)', range: [23.01, 6] },
+];
+
 export const CourtReleaseList: React.FC = () => {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
@@ -19,6 +27,7 @@ export const CourtReleaseList: React.FC = () => {
   
   const [selectedSport, setSelectedSport] = useState<string>('All');
   const [selectedDistricts, setSelectedDistricts] = useState<string[]>([]);
+  const [selectedTimeRangeId, setSelectedTimeRangeId] = useState<string>('all');
   const [showLocationModal, setShowLocationModal] = useState(false);
 
   useEffect(() => {
@@ -119,7 +128,24 @@ export const CourtReleaseList: React.FC = () => {
       const dateMatch = r.date === selectedDate;
       const sportMatch = selectedSport === 'All' || r.sport === selectedSport;
       const districtMatch = selectedDistricts.length === 0 || selectedDistricts.includes(r.district);
-      return dateMatch && sportMatch && districtMatch;
+      
+      let timeMatch = true;
+      if (selectedTimeRangeId !== 'all') {
+        const selectedRange = TIME_RANGES.find(range => range.id === selectedTimeRangeId);
+        if (selectedRange) {
+          const [startT] = r.time.split(' - ');
+          const [h, m] = startT.split(':').map(Number);
+          const floatTime = h + (m / 60);
+          const [min, max] = selectedRange.range;
+          if (selectedTimeRangeId === 'midnight') {
+             timeMatch = floatTime >= min || floatTime <= max;
+          } else {
+             timeMatch = floatTime >= min && floatTime <= max;
+          }
+        }
+      }
+
+      return dateMatch && sportMatch && districtMatch && timeMatch;
   });
 
   return (
@@ -170,7 +196,6 @@ export const CourtReleaseList: React.FC = () => {
 
       <div className="px-4 py-4 space-y-3">
           <div className="flex gap-2">
-              {/* Sport Dropdown Filter (Tournament style) */}
               <div className="relative flex-[1.5]">
                   <select 
                       value={selectedSport}
@@ -185,7 +210,6 @@ export const CourtReleaseList: React.FC = () => {
                   <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
               </div>
 
-              {/* Location Button Filter (Tournament style) */}
               <button
                   onClick={() => setShowLocationModal(true)}
                   className={`flex-1 bg-white border py-2.5 px-4 rounded-2xl text-sm font-bold shadow-sm flex items-center justify-between transition-all ${
@@ -199,6 +223,25 @@ export const CourtReleaseList: React.FC = () => {
                   </span>
                   <MapPin size={16} className={selectedDistricts.length > 0 ? 'text-secondary' : 'text-gray-400'} />
               </button>
+          </div>
+          
+          <div className="relative">
+            <div className="flex items-center gap-2 bg-white border border-gray-200 py-2.5 px-3 rounded-xl shadow-sm overflow-x-auto no-scrollbar">
+                <Clock size={16} className="text-gray-400 shrink-0" />
+                {TIME_RANGES.map(tr => (
+                    <button
+                        key={tr.id}
+                        onClick={() => setSelectedTimeRangeId(tr.id)}
+                        className={`whitespace-nowrap px-3 py-1 rounded-full text-xs font-bold transition-all ${
+                            selectedTimeRangeId === tr.id 
+                            ? 'bg-secondary text-white' 
+                            : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                        }`}
+                    >
+                        {tr.label}
+                    </button>
+                ))}
+            </div>
           </div>
       </div>
 
@@ -249,6 +292,7 @@ export const CourtReleaseList: React.FC = () => {
                     onClick={() => {
                         setSelectedSport('All');
                         setSelectedDistricts([]);
+                        setSelectedTimeRangeId('all');
                     }}
                     className="mt-4 text-secondary font-bold text-sm hover:underline"
                   >

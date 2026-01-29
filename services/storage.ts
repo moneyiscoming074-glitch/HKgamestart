@@ -1,146 +1,161 @@
 
 import { User, Review, Game, SportType, Participant, Complaint, Tournament, Notification, District, ChatMessage, ChatConversation, CourtRelease, PaymentMethod } from '../types';
-import { MOCK_USER, MOCK_GAMES, MOCK_TOURNAMENTS, HK_DISTRICTS_ZH } from '../constants';
+import { MOCK_USER, MOCK_GAMES, MOCK_TOURNAMENTS } from '../constants';
+
+/**
+ * VFS (Virtual File System) Implementation
+ * ---------------------------------------
+ */
+const VFS = {
+  getTodayDate: () => new Date().toISOString().split('T')[0],
+  
+  write: (path: string, data: any) => {
+    localStorage.setItem(`vfs://${path}`, JSON.stringify(data));
+  },
+  
+  read: (path: string): any | null => {
+    const item = localStorage.getItem(`vfs://${path}`);
+    return item ? JSON.parse(item) : null;
+  },
+  
+  list: (prefix: string): string[] => {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(`vfs://${prefix}`)) {
+        keys.push(key.replace('vfs://', ''));
+      }
+    }
+    return keys;
+  },
+
+  delete: (path: string) => {
+    localStorage.removeItem(`vfs://${path}`);
+  }
+};
+
+/**
+ * Caching Layer for Today's Events
+ */
+class EventCache {
+  private cache: Map<string, any> = new Map();
+  private date: string = VFS.getTodayDate();
+
+  get(key: string) {
+    this.refreshIfDateChanged();
+    return this.cache.get(key);
+  }
+
+  set(key: string, value: any) {
+    this.refreshIfDateChanged();
+    this.cache.set(key, value);
+  }
+
+  clear() {
+    this.cache.clear();
+  }
+
+  private refreshIfDateChanged() {
+    const current = VFS.getTodayDate();
+    if (this.date !== current) {
+      this.cache.clear();
+      this.date = current;
+    }
+  }
+}
+
+const todayCache = new EventCache();
 
 const KEYS = {
-  USERS: 'playo_users',
-  REVIEWS: 'playo_reviews',
-  GAMES: 'playo_games',
-  COURT_RELEASES: 'playo_court_releases',
-  COMPLAINTS: 'playo_complaints',
-  CURRENT_USER: 'playo_current_user_id',
-  TOURNAMENTS: 'playo_tournaments',
-  NOTIFICATIONS: 'playo_notifications',
-  MESSAGES: 'playo_messages',
-  PASSWORDS: 'playo_user_passwords',
-  TOURNAMENT_REGS: 'playo_tournament_registrations'
+  USERS: 'data/users.json',
+  REVIEWS: 'data/reviews.json',
+  COMPLAINTS: 'data/complaints.json',
+  TOURNAMENTS: 'data/tournaments.json',
+  NOTIFICATIONS: 'data/notifications.json',
+  MESSAGES: 'data/messages.json',
+  PASSWORDS: 'data/passwords.json',
+  TOURNAMENT_REGS: 'data/tournament_registrations.json'
+};
+
+const getRelativeDate = (daysOffset: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + daysOffset);
+  return d.toISOString().split('T')[0];
 };
 
 const initStorage = () => {
-  if (!localStorage.getItem(KEYS.USERS)) {
+  if (!VFS.read(KEYS.USERS)) {
     const users: User[] = [
       { ...MOCK_USER, paymentInfo: { paymeLink: '', fpsId: '' }, subscriptions: { hosts: [], districts: [] } },
       { ...MOCK_USER, id: 'u_dummy', name: 'Alice Chen', email: 'alice@test.com', avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Alice', selfAssessedLevels: { [SportType.BADMINTON]: 'lvl_bad_4' }, rating: 4.2, gamesPlayed: 15, subscriptions: { hosts: [], districts: [] } },
-      { ...MOCK_USER, id: 'h2', name: 'Sarah Wong', email: 'sarah@test.com', avatarUrl: 'https://picsum.photos/102/102', rating: 4.8, gamesHosted: 12, subscriptions: { hosts: [], districts: [] } },
-      { ...MOCK_USER, id: 'h3', name: 'Mike Chen', email: 'mike@test.com', avatarUrl: 'https://picsum.photos/103/103', rating: 5.0, subscriptions: { hosts: [], districts: [] } },
-      { ...MOCK_USER, id: 'h4', name: 'David Lee', email: 'david@test.com', avatarUrl: 'https://picsum.photos/104/104', rating: 4.6, subscriptions: { hosts: [], districts: [] } }
+      { ...MOCK_USER, id: 'h2', name: 'Sarah Wong', email: 'sarah@test.com', avatarUrl: 'https://picsum.photos/102/102', rating: 4.8, gamesHosted: 12, subscriptions: { hosts: [], districts: [] } }
     ];
-    localStorage.setItem(KEYS.USERS, JSON.stringify(users));
+    VFS.write(KEYS.USERS, users);
     
     const passwords: Record<string, string> = {};
     users.forEach(u => passwords[u.email.toLowerCase()] = 'password123');
-    localStorage.setItem(KEYS.PASSWORDS, JSON.stringify(passwords));
+    VFS.write(KEYS.PASSWORDS, passwords);
   }
 
-  if (!localStorage.getItem(KEYS.TOURNAMENT_REGS)) {
-    localStorage.setItem(KEYS.TOURNAMENT_REGS, JSON.stringify([]));
-  }
-
-  const pastGame: Game = {
-    id: 'g_past_test',
-    hostId: 'h2',
-    host: { id: 'h2', name: 'Sarah Wong', email: 'sarah@test.com', avatarUrl: 'https://picsum.photos/102/102', rating: 4.8, gamesHosted: 12, gamesPlayed: 10 },
-    title: '過往活動測試 (已結束)',
-    sport: SportType.BADMINTON,
-    date: '2024-01-01',
-    time: '10:00 - 12:00',
-    district: District.WAN_CHAI,
-    location: '港灣道體育館',
-    price: 60,
-    paymentMethods: [PaymentMethod.FPS],
-    maxPlayers: 6,
-    currentPlayers: 2,
-    level: 'lvl_bad_5',
-    mode: 'mode_double',
-    participantIds: ['u1', 'h2'] 
-  };
-
-  const pastHostedGame: Game = {
-    id: 'g_past_hosted_test',
-    hostId: 'u1', 
-    host: MOCK_USER,
-    title: '我舉辦的過往活動 (已結束)',
-    sport: SportType.TENNIS,
-    date: '2024-01-05',
-    time: '14:00 - 16:00',
-    district: District.YAU_TSIM_MONG,
-    location: '京士柏網球場',
-    price: 100,
-    paymentMethods: [PaymentMethod.PAYME],
-    maxPlayers: 4,
-    currentPlayers: 2,
-    level: 'lvl_tennis_30',
-    mode: 'mode_single',
-    participantIds: ['u1', 'u_dummy']
-  };
-
-  if (!localStorage.getItem(KEYS.GAMES)) {
-    localStorage.setItem(KEYS.GAMES, JSON.stringify([...MOCK_GAMES, pastGame, pastHostedGame]));
-    const pastParts: Participant[] = [
-        { id: 'p_past_1', gameId: 'g_past_test', userId: 'u1', user: MOCK_USER, status: 'confirmed', paymentStatus: 'verified', joinedAt: '2023-12-30T00:00:00Z', attendance: 'present' },
-        { id: 'p_past_2', gameId: 'g_past_test', userId: 'h2', user: { id: 'h2', name: 'Sarah Wong' } as any, status: 'confirmed', paymentStatus: 'verified', joinedAt: '2023-12-30T00:00:00Z' }
+  const existingDatedGames = VFS.list('data/').filter(p => p.includes('games.json'));
+  if (existingDatedGames.length === 0) {
+    const dummyEvents: Game[] = [
+      {
+        id: 'dummy_1',
+        hostId: 'h2',
+        host: { id: 'h2', name: 'Sarah Wong', email: 'sarah@test.com', avatarUrl: 'https://picsum.photos/102/102', rating: 4.8, gamesHosted: 12, gamesPlayed: 15 },
+        title: '羽毛球女子雙打 (中級)',
+        sport: SportType.BADMINTON,
+        date: getRelativeDate(1), 
+        time: '18:00 - 20:00',
+        district: District.WAN_CHAI,
+        location: '港灣道體育館',
+        price: 60,
+        paymentMethods: [PaymentMethod.PAYME, PaymentMethod.FPS],
+        maxPlayers: 4,
+        currentPlayers: 2,
+        level: 'lvl_bad_6',
+        mode: 'mode_double',
+        description: '歡迎各位絲打加入！',
+        participantIds: ['h2', 'u_dummy']
+      }
     ];
-    const pastHostedParts: Participant[] = [
-        { id: 'p_past_h1', gameId: 'g_past_hosted_test', userId: 'u1', user: MOCK_USER, status: 'confirmed', paymentStatus: 'verified', joinedAt: '2024-01-01T00:00:00Z' },
-        { id: 'p_past_h2', gameId: 'g_past_hosted_test', userId: 'u_dummy', user: { id: 'u_dummy', name: 'Alice Chen', avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Alice' } as any, status: 'confirmed', paymentStatus: 'paid', joinedAt: '2024-01-01T00:00:00Z' }
-    ];
-    localStorage.setItem('playo_participants_g_past_test', JSON.stringify(pastParts));
-    localStorage.setItem('playo_participants_g_past_hosted_test', JSON.stringify(pastHostedParts));
-  }
-  
-  if (!localStorage.getItem(KEYS.COURT_RELEASES)) {
-      const mockReleases: CourtRelease[] = [
-          {
-              id: 'cr1',
-              hostId: 'h2',
-              host: { id: 'h2', name: 'Sarah Wong', email: 'sarah@example.com', avatarUrl: 'https://picsum.photos/102/102', rating: 4.8, gamesPlayed: 10, gamesHosted: 12 },
-              date: new Date().toISOString().split('T')[0],
-              time: '18:00 - 20:00',
-              district: District.WAN_CHAI,
-              courtInfo: 'Tennis: Victoria Park Tennis Court - Court 3',
-              venue: 'Victoria Park Tennis Court',
-              courtDetail: 'Court 3',
-              price: 120,
-              paymentMethods: [PaymentMethod.PAYME],
-              remark: 'Got an extra booking, original price release.',
-              status: 'available',
-              createdAt: new Date().toISOString(),
-              sport: SportType.TENNIS
-          }
-      ];
-      localStorage.setItem(KEYS.COURT_RELEASES, JSON.stringify(mockReleases));
+
+    dummyEvents.forEach(game => {
+      const path = `data/${game.date}/games.json`;
+      const existing = VFS.read(path) || [];
+      VFS.write(path, [...existing, game]);
+    });
   }
 
-  if (!localStorage.getItem(KEYS.TOURNAMENTS)) localStorage.setItem(KEYS.TOURNAMENTS, JSON.stringify(MOCK_TOURNAMENTS));
-  if (!localStorage.getItem(KEYS.REVIEWS)) localStorage.setItem(KEYS.REVIEWS, JSON.stringify([]));
-  if (!localStorage.getItem(KEYS.NOTIFICATIONS)) localStorage.setItem(KEYS.NOTIFICATIONS, JSON.stringify([]));
-  if (!localStorage.getItem(KEYS.MESSAGES)) localStorage.setItem(KEYS.MESSAGES, JSON.stringify([]));
+  if (!VFS.read(KEYS.TOURNAMENTS)) VFS.write(KEYS.TOURNAMENTS, MOCK_TOURNAMENTS);
+  if (!VFS.read(KEYS.TOURNAMENT_REGS)) VFS.write(KEYS.TOURNAMENT_REGS, []);
+  if (!VFS.read(KEYS.REVIEWS)) VFS.write(KEYS.REVIEWS, []);
+  if (!VFS.read(KEYS.NOTIFICATIONS)) VFS.write(KEYS.NOTIFICATIONS, []);
+  if (!VFS.read(KEYS.MESSAGES)) VFS.write(KEYS.MESSAGES, []);
+  if (!VFS.read(KEYS.COMPLAINTS)) VFS.write(KEYS.COMPLAINTS, []);
 };
 
+// User Operations
 export const getUsers = (): User[] => {
   initStorage();
-  return JSON.parse(localStorage.getItem(KEYS.USERS) || '[]');
+  return VFS.read(KEYS.USERS) || [];
 };
 
 export const getUserById = (id: string): User | undefined => {
-  const users = getUsers();
-  return users.find(u => u.id === id);
+  return getUsers().find(u => u.id === id);
 };
 
 export const getUserByEmail = (email: string): User | undefined => {
-  const users = getUsers();
-  return users.find(u => u.email.toLowerCase() === email.toLowerCase());
+  return getUsers().find(u => u.email.toLowerCase() === email.toLowerCase());
 };
 
 export const saveUser = (updatedUser: User) => {
   const users = getUsers();
   const index = users.findIndex(u => u.id === updatedUser.id);
-  if (index >= 0) {
-    users[index] = updatedUser;
-  } else {
-    users.push(updatedUser);
-  }
-  localStorage.setItem(KEYS.USERS, JSON.stringify(users));
+  if (index >= 0) users[index] = updatedUser;
+  else users.push(updatedUser);
+  VFS.write(KEYS.USERS, users);
   
   const sessionUserJson = localStorage.getItem('playo_user');
   if (sessionUserJson) {
@@ -152,259 +167,293 @@ export const saveUser = (updatedUser: User) => {
 };
 
 export const updateUserPassword = (email: string, newPw: string) => {
-    const passwords = JSON.parse(localStorage.getItem(KEYS.PASSWORDS) || '{}');
-    passwords[email.toLowerCase()] = newPw;
-    localStorage.setItem(KEYS.PASSWORDS, JSON.stringify(passwords));
+  const passwords = VFS.read(KEYS.PASSWORDS) || {};
+  passwords[email.toLowerCase()] = newPw;
+  VFS.write(KEYS.PASSWORDS, passwords);
 };
 
 export const checkPassword = (email: string, pw: string): boolean => {
-    const passwords = JSON.parse(localStorage.getItem(KEYS.PASSWORDS) || '{}');
-    return passwords[email.toLowerCase()] === pw;
+  const passwords = VFS.read(KEYS.PASSWORDS) || {};
+  return passwords[email.toLowerCase()] === pw;
 };
 
-export const getReviews = (): Review[] => {
+// Game Operations
+export const getGames = (targetDate?: string): Game[] => {
   initStorage();
-  return JSON.parse(localStorage.getItem(KEYS.REVIEWS) || '[]');
-};
+  const today = VFS.getTodayDate();
 
-export const getReviewsForUser = (userId: string): Review[] => {
-  const reviews = getReviews();
-  return reviews.filter(r => r.targetUserId === userId);
-};
+  if (!targetDate) {
+    const paths = VFS.list('data/').filter(p => p.endsWith('games.json'));
+    let all: Game[] = [];
+    paths.forEach(p => {
+      const games = VFS.read(p);
+      if (Array.isArray(games)) all = [...all, ...games];
+    });
+    return all;
+  }
 
-export const addReview = (review: Review) => {
-  const reviews = getReviews();
-  reviews.push(review);
-  localStorage.setItem(KEYS.REVIEWS, JSON.stringify(reviews));
-};
+  if (targetDate === today) {
+    const cached = todayCache.get('games');
+    if (cached) return cached;
+    
+    const games = VFS.read(`data/${targetDate}/games.json`) || [];
+    todayCache.set('games', games);
+    return games;
+  }
 
-export const getNotifications = (userId: string): Notification[] => {
-  initStorage();
-  const all = JSON.parse(localStorage.getItem(KEYS.NOTIFICATIONS) || '[]') as Notification[];
-  return all.filter(n => n.userId === userId).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-};
-
-export const createNotification = (userId: string, type: 'new_game' | 'system', title: string, message: string, relatedId?: string) => {
-  const all = JSON.parse(localStorage.getItem(KEYS.NOTIFICATIONS) || '[]') as Notification[];
-  const newNotif: Notification = {
-    id: `n_${Date.now()}_${Math.random()}`,
-    userId,
-    type,
-    title,
-    message,
-    isRead: false,
-    relatedId,
-    createdAt: new Date().toISOString()
-  };
-  all.push(newNotif);
-  localStorage.setItem(KEYS.NOTIFICATIONS, JSON.stringify(all));
-};
-
-export const markAllNotificationsRead = (userId: string) => {
-  const all = JSON.parse(localStorage.getItem(KEYS.NOTIFICATIONS) || '[]') as Notification[];
-  const updated = all.map(n => n.userId === userId ? { ...n, isRead: true } : n);
-  localStorage.setItem(KEYS.NOTIFICATIONS, JSON.stringify(updated));
-};
-
-export const markNotificationRead = (id: string) => {
-  const all = JSON.parse(localStorage.getItem(KEYS.NOTIFICATIONS) || '[]') as Notification[];
-  const updated = all.map(n => n.id === id ? { ...n, isRead: true } : n);
-  localStorage.setItem(KEYS.NOTIFICATIONS, JSON.stringify(updated));
-};
-
-export const getMessages = (currentUserId: string, otherUserId: string): ChatMessage[] => {
-  initStorage();
-  const allMessages = JSON.parse(localStorage.getItem(KEYS.MESSAGES) || '[]') as ChatMessage[];
-  
-  return allMessages.filter(m => 
-    (m.senderId === currentUserId && m.receiverId === otherUserId) ||
-    (m.senderId === otherUserId && m.receiverId === currentUserId)
-  ).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-};
-
-export const sendMessage = (senderId: string, receiverId: string, content: string) => {
-  const allMessages = JSON.parse(localStorage.getItem(KEYS.MESSAGES) || '[]') as ChatMessage[];
-  const newMessage: ChatMessage = {
-    id: `msg_${Date.now()}_${Math.random()}`,
-    senderId,
-    receiverId,
-    content,
-    timestamp: new Date().toISOString(),
-    isRead: false
-  };
-  allMessages.push(newMessage);
-  localStorage.setItem(KEYS.MESSAGES, JSON.stringify(allMessages));
-};
-
-export const markMessagesRead = (currentUserId: string, senderId: string) => {
-  const allMessages = JSON.parse(localStorage.getItem(KEYS.MESSAGES) || '[]') as ChatMessage[];
-  const updated = allMessages.map(m => 
-    (m.receiverId === currentUserId && m.senderId === senderId && !m.isRead)
-      ? { ...m, isRead: true } 
-      : m
-  );
-  localStorage.setItem(KEYS.MESSAGES, JSON.stringify(updated));
-};
-
-export const getConversations = (currentUserId: string): ChatConversation[] => {
-  initStorage();
-  const allMessages = JSON.parse(localStorage.getItem(KEYS.MESSAGES) || '[]') as ChatMessage[];
-  const myMessages = allMessages.filter(m => m.senderId === currentUserId || m.receiverId === currentUserId);
-  
-  const conversationMap = new Map<string, ChatMessage>(); 
-  const unreadMap = new Map<string, number>();
-
-  myMessages.forEach(msg => {
-    const otherId = msg.senderId === currentUserId ? msg.receiverId : msg.senderId;
-    const currentLast = conversationMap.get(otherId);
-    if (!currentLast || new Date(msg.timestamp) > new Date(currentLast.timestamp)) {
-      conversationMap.set(otherId, msg);
-    }
-    if (msg.receiverId === currentUserId && !msg.isRead) {
-      unreadMap.set(otherId, (unreadMap.get(otherId) || 0) + 1);
-    }
-  });
-
-  const conversations: ChatConversation[] = [];
-  conversationMap.forEach((lastMsg, otherId) => {
-    const user = getUserById(otherId);
-    if (user) {
-      conversations.push({
-        otherUser: user,
-        lastMessage: lastMsg,
-        unreadCount: unreadCountMap.get(otherId) || 0
-      });
-    }
-  });
-
-  return conversations.sort((a, b) => new Date(b.lastMessage.timestamp).getTime() - new Date(a.lastMessage.timestamp).getTime());
-};
-
-const unreadCountMap = new Map<string, number>(); // helper for unread counts
-
-export const toggleHostSubscription = (userId: string, hostId: string) => {
-  const user = getUserById(userId);
-  if (!user) return;
-  const subs = user.subscriptions || { hosts: [], districts: [] };
-  const currentHosts = subs.hosts || [];
-  const isFollowing = currentHosts.includes(hostId);
-  const newHosts = isFollowing ? currentHosts.filter(id => id !== hostId) : [...currentHosts, hostId];
-  saveUser({ ...user, subscriptions: { ...subs, hosts: newHosts } });
-};
-
-export const updateDistrictSubscriptions = (userId: string, districts: District[]) => {
-  const user = getUserById(userId);
-  if (!user) return;
-  const subs = user.subscriptions || { hosts: [], districts: [] };
-  saveUser({ ...user, subscriptions: { ...subs, districts } });
-};
-
-export const getGames = (): Game[] => {
-  initStorage();
-  return JSON.parse(localStorage.getItem(KEYS.GAMES) || '[]');
+  return VFS.read(`data/${targetDate}/games.json`) || [];
 };
 
 export const getGameById = (id: string): Game | undefined => {
-  const games = getGames();
-  return games.find(g => g.id === id);
+  return getGames().find(g => g.id === id);
 };
 
 export const addGame = (game: Game) => {
-  const games = getGames();
+  const path = `data/${game.date}/games.json`;
+  const games = VFS.read(path) || [];
   games.push(game);
-  localStorage.setItem(KEYS.GAMES, JSON.stringify(games));
+  VFS.write(path, games);
+
+  if (game.date === VFS.getTodayDate()) {
+    todayCache.clear();
+  }
+
   const host = getUserById(game.hostId);
   if (host) saveUser({ ...host, gamesHosted: (host.gamesHosted || 0) + 1 });
 };
 
 export const updateGame = (updatedGame: Game) => {
-  const games = getGames();
-  const index = games.findIndex(g => g.id === updatedGame.id);
+  const path = `data/${updatedGame.date}/games.json`;
+  const games = VFS.read(path) || [];
+  const index = games.findIndex((g: Game) => g.id === updatedGame.id);
   if (index >= 0) {
     games[index] = updatedGame;
-    localStorage.setItem(KEYS.GAMES, JSON.stringify(games));
+    VFS.write(path, games);
+    if (updatedGame.date === VFS.getTodayDate()) todayCache.clear();
   }
 };
 
+export const deleteGame = (id: string) => {
+  const game = getGameById(id);
+  if (!game) return;
+  const path = `data/${game.date}/games.json`;
+  const games = VFS.read(path) || [];
+  const updated = games.filter((g: Game) => g.id !== id);
+  VFS.write(path, updated);
+  VFS.delete(`data/${game.date}/participants_${id}.json`);
+  if (game.date === VFS.getTodayDate()) todayCache.clear();
+};
+
+// Participant Operations
 export const saveGameParticipants = (gameId: string, participants: Participant[]) => {
-   const game = getGameById(gameId);
-   if (game) {
-     const pIds = participants.map(p => p.userId);
-     const updated = { ...game, participantIds: pIds, currentPlayers: participants.length };
-     localStorage.setItem(`playo_participants_${gameId}`, JSON.stringify(participants));
-     updateGame(updated);
-   }
+  const game = getGameById(gameId);
+  if (game) {
+    const path = `data/${game.date}/participants_${gameId}.json`;
+    VFS.write(path, participants);
+    
+    const pIds = participants.map(p => p.userId);
+    const updated = { ...game, participantIds: pIds, currentPlayers: participants.length };
+    updateGame(updated);
+  }
 };
 
 export const getGameParticipants = (gameId: string): Participant[] => {
-    initStorage();
-    const json = localStorage.getItem(`playo_participants_${gameId}`);
-    if (json) return JSON.parse(json);
-    return [];
+  const game = getGameById(gameId);
+  if (!game) return [];
+  const path = `data/${game.date}/participants_${gameId}.json`;
+  return VFS.read(path) || [];
 };
 
-export const getCourtReleases = (): CourtRelease[] => {
-    initStorage();
-    return JSON.parse(localStorage.getItem(KEYS.COURT_RELEASES) || '[]');
+export const removeParticipant = (gameId: string, userId: string) => {
+  const participants = getGameParticipants(gameId);
+  const updated = participants.filter(p => p.userId !== userId);
+  saveGameParticipants(gameId, updated);
+};
+
+// Court Release Operations
+export const getCourtReleases = (targetDate?: string): CourtRelease[] => {
+  initStorage();
+  const today = VFS.getTodayDate();
+
+  if (!targetDate) {
+    const paths = VFS.list('data/').filter(p => p.endsWith('releases.json'));
+    let all: CourtRelease[] = [];
+    paths.forEach(p => {
+      const releases = VFS.read(p);
+      if (Array.isArray(releases)) all = [...all, ...releases];
+    });
+    return all;
+  }
+
+  if (targetDate === today) {
+    const cached = todayCache.get('releases');
+    if (cached) return cached;
+    const releases = VFS.read(`data/${targetDate}/releases.json`) || [];
+    todayCache.set('releases', releases);
+    return releases;
+  }
+
+  return VFS.read(`data/${targetDate}/releases.json`) || [];
 };
 
 export const getCourtReleaseById = (id: string): CourtRelease | undefined => {
-    const releases = getCourtReleases();
-    return releases.find(r => r.id === id);
+  return getCourtReleases().find(r => r.id === id);
 };
 
 export const addCourtRelease = (release: CourtRelease) => {
-    const releases = getCourtReleases();
-    releases.push(release);
-    localStorage.setItem(KEYS.COURT_RELEASES, JSON.stringify(releases));
+  const path = `data/${release.date}/releases.json`;
+  const releases = VFS.read(path) || [];
+  releases.push(release);
+  VFS.write(path, releases);
+  if (release.date === VFS.getTodayDate()) todayCache.clear();
 };
 
 export const updateCourtRelease = (updatedRelease: CourtRelease) => {
-    const releases = getCourtReleases();
-    const index = releases.findIndex(r => r.id === updatedRelease.id);
-    if (index >= 0) {
-        releases[index] = updatedRelease;
-        localStorage.setItem(KEYS.COURT_RELEASES, JSON.stringify(releases));
+  const path = `data/${updatedRelease.date}/releases.json`;
+  const releases = VFS.read(path) || [];
+  const index = releases.findIndex((r: CourtRelease) => r.id === updatedRelease.id);
+  if (index >= 0) {
+    releases[index] = updatedRelease;
+    VFS.write(path, releases);
+    if (updatedRelease.date === VFS.getTodayDate()) todayCache.clear();
+  }
+};
+
+export const deleteCourtRelease = (id: string) => {
+  const release = getCourtReleaseById(id);
+  if (!release) return;
+  const path = `data/${release.date}/releases.json`;
+  const releases = VFS.read(path) || [];
+  const updated = releases.filter((r: CourtRelease) => r.id !== id);
+  VFS.write(path, updated);
+  if (release.date === VFS.getTodayDate()) todayCache.clear();
+};
+
+// Generic Collections
+export const getReviews = (): Review[] => VFS.read(KEYS.REVIEWS) || [];
+export const addReview = (review: Review) => {
+  const reviews = getReviews();
+  reviews.push(review);
+  VFS.write(KEYS.REVIEWS, reviews);
+};
+export const getReviewsForUser = (userId: string): Review[] => getReviews().filter(r => r.targetUserId === userId);
+
+export const getNotifications = (userId: string): Notification[] => {
+  const all = VFS.read(KEYS.NOTIFICATIONS) || [];
+  return all.filter((n: Notification) => n.userId === userId).sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+};
+
+export const createNotification = (userId: string, type: 'new_game' | 'system', title: string, message: string, relatedId?: string) => {
+  const all = VFS.read(KEYS.NOTIFICATIONS) || [];
+  all.push({
+    id: `n_${Date.now()}`,
+    userId, type, title, message, isRead: false, relatedId,
+    createdAt: new Date().toISOString()
+  });
+  VFS.write(KEYS.NOTIFICATIONS, all);
+};
+
+export const markAllNotificationsRead = (userId: string) => {
+  const all = VFS.read(KEYS.NOTIFICATIONS) || [];
+  const updated = all.map((n: Notification) => n.userId === userId ? { ...n, isRead: true } : n);
+  VFS.write(KEYS.NOTIFICATIONS, updated);
+};
+
+export const markNotificationRead = (id: string) => {
+  const all = VFS.read(KEYS.NOTIFICATIONS) || [];
+  const updated = all.map((n: Notification) => n.id === id ? { ...n, isRead: true } : n);
+  VFS.write(KEYS.NOTIFICATIONS, updated);
+};
+
+// Messaging
+export const getMessages = (u1: string, u2: string): ChatMessage[] => {
+  const all = VFS.read(KEYS.MESSAGES) || [];
+  return all.filter((m: ChatMessage) => 
+    (m.senderId === u1 && m.receiverId === u2) || (m.senderId === u2 && m.receiverId === u1)
+  ).sort((a: any, b: any) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+};
+
+export const sendMessage = (senderId: string, receiverId: string, content: string) => {
+  const all = VFS.read(KEYS.MESSAGES) || [];
+  all.push({
+    id: `msg_${Date.now()}`,
+    senderId, receiverId, content,
+    timestamp: new Date().toISOString(),
+    isRead: false
+  });
+  VFS.write(KEYS.MESSAGES, all);
+};
+
+export const markMessagesRead = (readerId: string, senderId: string) => {
+  const all = VFS.read(KEYS.MESSAGES) || [];
+  const updated = all.map((m: ChatMessage) => (m.receiverId === readerId && m.senderId === senderId) ? { ...m, isRead: true } : m);
+  VFS.write(KEYS.MESSAGES, updated);
+};
+
+export const getConversations = (userId: string): ChatConversation[] => {
+  const all = VFS.read(KEYS.MESSAGES) || [];
+  const mine = all.filter((m: ChatMessage) => m.senderId === userId || m.receiverId === userId);
+  const convos = new Map<string, any>();
+  
+  mine.forEach((m: ChatMessage) => {
+    const otherId = m.senderId === userId ? m.receiverId : m.senderId;
+    const existing = convos.get(otherId);
+    if (!existing || new Date(m.timestamp) > new Date(existing.lastMessage.timestamp)) {
+      const user = getUserById(otherId);
+      if (user) {
+        convos.set(otherId, {
+          otherUser: user,
+          lastMessage: m,
+          unreadCount: mine.filter((x: ChatMessage) => x.senderId === otherId && x.receiverId === userId && !x.isRead).length
+        });
+      }
     }
+  });
+  
+  return Array.from(convos.values()).sort((a, b) => new Date(b.lastMessage.timestamp).getTime() - new Date(a.lastMessage.timestamp).getTime());
 };
 
-export const getComplaints = (): Complaint[] => {
-  return JSON.parse(localStorage.getItem(KEYS.COMPLAINTS) || '[]');
+// Social Subscriptions
+export const toggleHostSubscription = (userId: string, hostId: string) => {
+  const user = getUserById(userId);
+  if (!user) return;
+  const hosts = user.subscriptions?.hosts || [];
+  const updatedHosts = hosts.includes(hostId) ? hosts.filter(id => id !== hostId) : [...hosts, hostId];
+  saveUser({ ...user, subscriptions: { ...user.subscriptions!, hosts: updatedHosts } });
 };
 
-export const addComplaint = (complaint: Complaint) => {
-  const complaints = getComplaints();
-  complaints.push(complaint);
-  localStorage.setItem(KEYS.COMPLAINTS, JSON.stringify(complaints));
+export const updateDistrictSubscriptions = (userId: string, districts: District[]) => {
+  const user = getUserById(userId);
+  if (!user) return;
+  saveUser({ ...user, subscriptions: { ...user.subscriptions!, districts } });
 };
 
-export const getTournaments = (): Tournament[] => {
-  initStorage();
-  return JSON.parse(localStorage.getItem(KEYS.TOURNAMENTS) || '[]');
-};
-
-export const getTournamentById = (id: string): Tournament | undefined => {
-  const tournaments = getTournaments();
-  return tournaments.find(t => t.id === id);
-};
-
-export const addTournament = (tournament: Tournament) => {
-  const tournaments = getTournaments();
-  tournaments.push(tournament);
-  localStorage.setItem(KEYS.TOURNAMENTS, JSON.stringify(tournaments));
+// Tournaments
+export const getTournaments = (): Tournament[] => VFS.read(KEYS.TOURNAMENTS) || [];
+export const getTournamentById = (id: string) => getTournaments().find(t => t.id === id);
+export const addTournament = (t: Tournament) => {
+  const all = getTournaments();
+  all.push(t);
+  VFS.write(KEYS.TOURNAMENTS, all);
 };
 
 export const registerTournament = (userId: string, tournamentId: string) => {
-  const regs = JSON.parse(localStorage.getItem(KEYS.TOURNAMENT_REGS) || '[]');
+  const regs = VFS.read(KEYS.TOURNAMENT_REGS) || [];
   if (!regs.find((r: any) => r.userId === userId && r.tournamentId === tournamentId)) {
     regs.push({ userId, tournamentId, joinedAt: new Date().toISOString() });
-    localStorage.setItem(KEYS.TOURNAMENT_REGS, JSON.stringify(regs));
+    VFS.write(KEYS.TOURNAMENT_REGS, regs);
   }
 };
 
 export const getUserTournamentRegistrations = (userId: string): Tournament[] => {
-  const regs = JSON.parse(localStorage.getItem(KEYS.TOURNAMENT_REGS) || '[]');
-  const myRegIds = regs.filter((r: any) => r.userId === userId).map((r: any) => r.tournamentId);
-  const allTournaments = getTournaments();
-  return allTournaments.filter(t => myRegIds.includes(t.id));
+  const regs = VFS.read(KEYS.TOURNAMENT_REGS) || [];
+  const ids = regs.filter((r: any) => r.userId === userId).map((r: any) => r.tournamentId);
+  return getTournaments().filter(t => ids.includes(t.id));
+};
+
+export const getComplaints = (): Complaint[] => VFS.read(KEYS.COMPLAINTS) || [];
+export const addComplaint = (c: Complaint) => {
+  const all = getComplaints();
+  all.push(c);
+  VFS.write(KEYS.COMPLAINTS, all);
 };

@@ -1,7 +1,7 @@
 
 import * as React from 'react';
 import { useState, useEffect, useMemo } from 'react';
-import { Bell, MapPin, ChevronDown, Filter, ChevronLeft, ChevronRight, Info, Plus, Search } from 'lucide-react';
+import { Bell, MapPin, ChevronDown, Filter, ChevronLeft, ChevronRight, Info, Plus, Search, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { HK_DISTRICTS_ZH, SPORT_ICONS, BADMINTON_LEVELS, GENERAL_LEVELS, TENNIS_LEVELS, VOLLEYBALL_LEVELS, PICKLEBALL_LEVELS, SPORT_MODES } from '../constants';
 import { GameCard } from '../components/GameCard';
@@ -35,6 +35,14 @@ const DISCOVERY_SPORTS = [
   { type: SportType.OTHER, label_zh: '其他運動' }
 ];
 
+const TIME_RANGES = [
+  { id: 'all', label: '全部', range: [0, 24] },
+  { id: 'morning', label: '早上 (06:01-12:00)', range: [6.01, 12] },
+  { id: 'afternoon', label: '中午 (12:01-18:00)', range: [12.01, 18] },
+  { id: 'evening', label: '晚上 (18:01-23:00)', range: [18.01, 23] },
+  { id: 'midnight', label: '子夜場 (23:01-06:00)', range: [23.01, 6] },
+];
+
 export const Home: React.FC = () => {
   const { t, language } = useLanguage();
   const { user } = useAuth();
@@ -45,6 +53,7 @@ export const Home: React.FC = () => {
   const [unreadCount, setUnreadCount] = useState(0);
 
   const [selectedSportType, setSelectedSportType] = useState<SportType | null>(null);
+  const [selectedTimeRangeId, setSelectedTimeRangeId] = useState<string>('all');
 
   useEffect(() => {
     const storedGames = getGames();
@@ -234,7 +243,26 @@ export const Home: React.FC = () => {
     const districtMatch = selectedDistricts.length === 0 || selectedDistricts.includes(game.district);
     const levelMatch = selectedLevel === 'All' || game.level === selectedLevel;
     const modeMatch = selectedMode === 'All' || game.mode === selectedMode;
-    return dateMatch && sportMatch && districtMatch && levelMatch && modeMatch;
+    
+    // Time Filter logic
+    let timeMatch = true;
+    if (selectedTimeRangeId !== 'all') {
+      const selectedRange = TIME_RANGES.find(r => r.id === selectedTimeRangeId);
+      if (selectedRange) {
+        const [startT] = game.time.split(' - ');
+        const [h, m] = startT.split(':').map(Number);
+        const floatTime = h + (m / 60);
+        
+        const [min, max] = selectedRange.range;
+        if (selectedTimeRangeId === 'midnight') {
+           timeMatch = floatTime >= min || floatTime <= max;
+        } else {
+           timeMatch = floatTime >= min && floatTime <= max;
+        }
+      }
+    }
+
+    return dateMatch && sportMatch && districtMatch && levelMatch && modeMatch && timeMatch;
   });
 
   return (
@@ -384,6 +412,25 @@ export const Home: React.FC = () => {
                  </div>
              </div>
              
+             <div className="relative">
+                <div className="flex items-center gap-2 bg-white border border-gray-200 py-2.5 px-3 rounded-xl shadow-sm overflow-x-auto no-scrollbar">
+                    <Clock size={16} className="text-gray-400 shrink-0" />
+                    {TIME_RANGES.map(tr => (
+                        <button
+                          key={tr.id}
+                          onClick={() => setSelectedTimeRangeId(tr.id)}
+                          className={`whitespace-nowrap px-3 py-1 rounded-full text-xs font-bold transition-all ${
+                              selectedTimeRangeId === tr.id 
+                              ? 'bg-primary text-white' 
+                              : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                          }`}
+                        >
+                            {tr.label}
+                        </button>
+                    ))}
+                </div>
+             </div>
+
              {availableModes.length > 0 && (
                 <div className="relative">
                   <select 
@@ -427,6 +474,7 @@ export const Home: React.FC = () => {
                             setSelectedDistricts([]);
                             setSelectedLevel('All');
                             setSelectedLevelMode('All');
+                            setSelectedTimeRangeId('all');
                             setDateRange({start: new Date().toISOString().split('T')[0], end: null});
                             setShowDateHint(false);
                         }}
